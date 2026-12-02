@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>初始化 · 灵犀智能助手</title>
+<style>
+  :root{
+    --bg:#0B0F17; --panel:#141A26; --line:#232C3D; --text:#E7EBF3; --text2:#8D99AE;
+    --accent:#3B82F6; --ok:#34D399; --warn:#FBBF24; --err:#F87171; --radius:12px;
+  }
+  *{box-sizing:border-box}
+  html{height:100%;background:transparent}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased; user-select:none;
+    display:flex; flex-direction:column;
+    /* 窗口是透明的：body 本身就是那张圆角卡片，四角才不会是直角。
+       body 上的 overflow:hidden 会被浏览器提升到视口、不再裁切自身，
+       所以这里必须用 clip-path 才真的能把圆角切出来。 */
+    height:100%; border-radius:14px; overflow:hidden;
+    clip-path: inset(0 round 14px);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);
+  }
+  /* 无边框窗口：这条就是标题栏，兼作拖动条 */
+  .tbar{
+    height:48px; flex:none; display:flex; align-items:center; justify-content:space-between;
+    padding:0 8px 0 20px; border-bottom:1px solid var(--line);
+    background:var(--bg); -webkit-app-region:drag;
+  }
+  .tbar-left{display:flex;align-items:center;gap:11px;min-width:0}
+  .tbar-btn{
+    width:34px; height:34px; flex:none; display:flex; align-items:center; justify-content:center;
+    background:none; border:0; padding:0; border-radius:7px; color:var(--text2);
+    cursor:default; -webkit-app-region:no-drag; transition:background .12s, color .12s;
+  }
+  .tbar-btn svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round}
+  .tbar-btn:hover{background:rgba(255,255,255,.09);color:#fff}
+  .tbar-btn:active{background:rgba(255,255,255,.05)}
+  .wrap{display:flex;flex-direction:column;flex:1;min-height:0;padding:18px 26px 20px}
+  .hd{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  .logo{width:30px;height:30px;border-radius:50%;overflow:hidden;background:var(--panel);
+    display:flex;align-items:center;justify-content:center;flex:none}
+  .logo img{width:100%;height:100%;object-fit:cover;display:block}
+  h1{margin:0;font-size:15px;font-weight:650;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sub{margin:0 0 18px;color:var(--text2);font-size:12.5px}
+  .steps{flex:1;display:flex;flex-direction:column;gap:8px;overflow:auto}
+  .step{display:flex;gap:12px;padding:13px 14px;border:1px solid var(--line);border-radius:var(--radius);
+    background:var(--panel);transition:border-color .18s}
+  .step.active{border-color:#2E4A7A}
+  .dot{width:19px;height:19px;border-radius:50%;flex:none;margin-top:2px;display:flex;
+    align-items:center;justify-content:center;font-size:11px;font-weight:700}
+  .dot.wait{background:#1E2635;color:var(--text2)}
+  .dot.ok{background:rgba(52,211,153,.15);color:var(--ok)}
+  .dot.warn{background:rgba(251,191,36,.15);color:var(--warn)}
+  .dot.err{background:rgba(248,113,113,.15);color:var(--err)}
+  .dot svg{width:12px;height:12px}
+  .body{flex:1;min-width:0}
+  .t{font-size:13.5px;font-weight:600}
+  .d{color:var(--text2);font-size:12.5px;margin-top:3px;word-break:break-all}
+  .d b{color:var(--text);font-weight:600}
+  .d code{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;background:#0E1420;
+    padding:1px 5px;border-radius:4px;border:1px solid var(--line)}
+  .act{align-self:flex-start;margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+  .bar{height:5px;border-radius:3px;background:#0E1420;margin-top:10px;overflow:hidden;display:none}
+  .bar.on{display:block}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3B82F6,#6366F1);
+    border-radius:3px;transition:width .3s}
+  .btn{border:1px solid var(--line);background:#1A2231;color:var(--text);border-radius:8px;
+    padding:7px 14px;font-size:12.5px;cursor:pointer;font-family:inherit;transition:.15s}
+  .btn:hover:not(:disabled){border-color:#33415C;background:#202A3B}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .btn.primary:hover:not(:disabled){background:#2F74E8;border-color:#2F74E8}
+  .ft{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:18px;
+    padding-top:16px;border-top:1px solid var(--line)}
+  .ft .hint{color:var(--text2);font-size:12px;line-height:1.5}
+  .ft .btns{display:flex;gap:10px;flex:none}
+  .spin{display:inline-block;width:11px;height:11px;border:2px solid #3B82F6;
+    border-top-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-1px;margin-right:6px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header class="tbar">
+  <div class="tbar-left">
+    <div class="logo">
+      <img src="/assets/logo.png" alt="" />
+    </div>
+    <h1>灵犀智能助手 · 初始化</h1>
+  </div>
+  <button class="tbar-btn" id="btn-close" title="关闭" aria-label="关闭">
+    <svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3L3 9"/></svg>
+  </button>
+</header>
+<div class="wrap">
+  <div class="sub">本地运行，数据不出本机。下面几项确认无误后即可开始使用。</div>
+
+  <div class="steps">
+    <div class="step" id="s-service">
+      <div class="dot wait" id="d-service">1</div>
+      <div class="body">
+        <div class="t">后端服务</div>
+        <div class="d" id="t-service">正在连接…</div>
+      </div>
+    </div>
+
+    <div class="step" id="s-ollama">
+      <div class="dot wait" id="d-ollama">2</div>
+      <div class="body">
+        <div class="t">本机 Ollama 模型服务</div>
+        <div class="d" id="t-ollama">检测中…</div>
+        <div class="act" id="ollama-act" style="display:none"></div>
+      </div>
+    </div>
+
+    <div class="step" id="s-chat">
+      <div class="dot wait" id="d-chat">3</div>
+      <div class="body">
+        <div class="t">对话模型（问答与撰写核心）</div>
+        <div class="d" id="t-chat">检测中…</div>
+        <div class="bar" id="chat-bar"><i></i></div>
+        <div class="act" id="chat-act" style="display:none"></div>
+      </div>
+    </div>
+
+    <div class="step" id="s-embed">
+      <div class="dot wait" id="d-embed">4</div>
+      <div class="body">
+        <div class="t">向量化模型（知识库检索依赖）</div>
+        <div class="d" id="t-embed">检测中…</div>
+        <div class="bar" id="embed-bar"><i></i></div>
+        <div class="act" id="embed-act" style="display:none"></div>
+      </div>
+    </div>
+
+    <div class="step" id="s-data">
+      <div class="dot wait" id="d-data">5</div>
+      <div class="body">
+        <div class="t">数据存放位置</div>
+        <div class="d" id="t-data">读取中…</div>
+        <div class="act"><button class="btn" id="btn-open-dir">打开目录</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ft">
+    <div class="hint" id="foot-hint">可先跳过模型下载直接开始：缺对话模型时暂不能本地问答，缺向量模型时知识库退化为关键词匹配，两者都可在「系统设置」里随时补装。</div>
+    <div class="btns">
+      <button class="btn" id="btn-later" style="display:none">稍后下载</button>
+      <button class="btn primary" id="btn-start">开始使用</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const ICON_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+  const ICON_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+  const ICON_ALERT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 8v5M12 17h.01"/></svg>';
+
+  let state = null;
+  let es = null;
+
+  function mark(step, kind, text) {
+    const d = $('d-' + step);
+    d.className = 'dot ' + kind;
+    if (kind === 'ok') d.innerHTML = ICON_OK;
+    else if (kind === 'warn') d.innerHTML = ICON_ALERT;
+    else if (kind === 'err') d.innerHTML = ICON_X;
+    if (text != null) $('t-' + step).innerHTML = text;
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  }
+
+  async function loadPaths() {
+    let dir = '由应用管理';
+    try {
+      if (window.lingxiDesktop && window.lingxiDesktop.getPaths) {
+        const p = await window.lingxiDesktop.getPaths();
+        dir = p.dataDir;
+      }
+    } catch (_) {}
+    mark('data', 'ok', `数据存放在 <b>${esc(dir)}</b><br>数据库、知识库原文、生成文件都在这里，可直接备份或迁移到别的磁盘。`);
+  }
+
+  // 当前进行中的后台下载任务，到底是属于「向量化模型」还是「对话模型」：
+  // 后端把两者复用了同一个任务槽，只能靠 model 名区分——向量化模型的名字固定是 recommended.model
+  function taskIsEmbed(st) {
+    const tm = st && st.task && st.task.model;
+    if (!tm) return false;
+    const embedModel = st.recommended && st.recommended.model;
+    return !!embedModel && tm === embedModel;
+  }
+
+  async function refresh() {
+    let st;
+    try {
+      const r = await fetch('/api/bootstrap');
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      st = await r.json();
+    } catch (e) {
+      mark('service', 'err', '后端接口无响应：' + esc(e.message));
+      return;
+    }
+    state = st;
+
+    mark('service', 'ok', '已就绪 · 本地端口正常');
+
+    await renderOllama(st);
+    renderChat(st);
+    renderEmbed(st);
+
+    // 「稍后下载」：本机 Ollama 在跑、但还缺模型时，允许用户跳过下载直接进应用
+    $('btn-later').style.display = st.ollamaUp && (!st.hasChat || !st.hasEmbed) ? '' : 'none';
+  }
+
+  async function renderOllama(st) {
+    const act = $('ollama-act');
+    act.innerHTML = '';
+    act.style.display = 'none';
+
+    if (st.ollamaUp) {
+      // bootstrap 里没有模型总数，单独问一次 /api/models（失败也不影响后续判断）
+      let counts = null;
+      try {
+        const r2 = await fetch('/api/models');
+        if (r2.ok) counts = await r2.json();
+      } catch (_) {}
+      const chatN = counts && counts.chatModels ? counts.chatModels.length : null;
+      const embedN = st.embedModels ? st.embedModels.length : 0;
+      mark('ollama', 'ok', `运行中 · 已安装 <b>${chatN == null ? embedN : chatN}</b> 个对话模型、<b>${embedN}</b> 个向量化模型` +
+        (counts && counts.defaultModel ? ` · 当前对话模型 <code>${esc(counts.defaultModel)}</code>` : ' · 尚未选择对话模型'));
+      return;
+    }
+
+    // 已安装但没启动：直接给一个「启动 Ollama」入口，省得用户去开始菜单找
+    if (st.ollamaInstalled === true) {
+      mark('ollama', 'warn', 'Ollama 已安装，但服务没有启动。点「启动 Ollama」由本应用直接拉起它；' +
+        '或在开始菜单 / 启动台里手动打开后点「重新检测」。启动后即可用本地大模型撰写与问答。');
+      act.style.display = '';
+      const start = document.createElement('button');
+      start.className = 'btn primary';
+      start.textContent = '启动 Ollama';
+      start.onclick = () => startOllamaFlow(start);
+      act.appendChild(start);
+      const re = document.createElement('button');
+      re.className = 'btn';
+      re.textContent = '重新检测';
+      re.onclick = () => { re.disabled = true; re.innerHTML = '<span class="spin"></span>检测中…'; fetch('/api/bootstrap?force=1').finally(() => { refresh(); }); };
+      act.appendChild(re);
+      return;
+    }
+
+    // 没装 / 探测失败：给一个真正能去的下载入口，而不是让用户原地卡住
+    mark('ollama', 'warn', '未检测到 Ollama（默认 <code>127.0.0.1:11434</code>）。' +
+      '装好并启动后，本应用就能用本地大模型撰写与问答；当前仍可使用知识库检索与文档管理。' +
+      '<br>若已安装只是没启动：在开始菜单 / 启动台里打开 <b>Ollama</b>，再点「重新检测」。');
+    act.style.display = '';
+
+    const dl = document.createElement('button');
+    dl.className = 'btn primary';
+    dl.textContent = '打开 Ollama 下载页';
+    dl.onclick = () => {
+      const url = 'https://ollama.com/download';
+      if (window.lingxiDesktop && window.lingxiDesktop.openOllamaDownload) {
+        window.lingxiDesktop.openOllamaDownload(url);
+      } else if (window.open) {
+        window.open(url, '_blank');
+      }
+    };
+    act.appendChild(dl);
+
+    const re = document.createElement('button');
+    re.className = 'btn';
+    re.textContent = '重新检测';
+    re.onclick = () => {
+      re.disabled = true;
+      re.innerHTML = '<span class="spin"></span>检测中…';
+      fetch('/api/bootstrap?force=1').finally(() => { refresh(); });
+    };
+    act.appendChild(re);
+  }
+
+  async function startOllamaFlow(btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spin"></span>启动中…';
+    const r = await (window.lingxiDesktop && window.lingxiDesktop.startOllama
+      ? window.lingxiDesktop.startOllama()
+      : Promise.resolve({ ok: false, reason: 'unsupported' }));
+    if (r && r.ok) {
+      // 启动成功：重新拉取，ollama 起来后会显示 ok
+      refresh();
+      return;
+    }
+    const hint = $('foot-hint');
+    if (r && r.reason === 'notinstalled') hint.textContent = '本机未检测到 Ollama，请先下载安装。';
+    else if (r && r.reason === 'timeout') hint.textContent = '已尝试启动但端口仍未响应，请在开始菜单手动打开 Ollama 后点「重新检测」。';
+    else if (r && r.reason === 'unsupported') hint.textContent = '当前预览模式无法启动本机 Ollama，请在安装版里操作。';
+    else hint.textContent = '启动 Ollama 失败：' + (r && r.error ? r.error : '未知原因');
+    hint.style.color = 'var(--err)';
+    // 失败：重建本步骤按钮，解除禁用
+    renderOllama(state);
+  }
+
+  function renderChat(st) {
+    const act = $('chat-act');
+    act.innerHTML = '';
+    act.style.display = 'none';
+
+    if (!st.ollamaUp) {
+      mark('chat', 'warn', '无法检测：Ollama 未运行。启动 Ollama 后重启应用，可在「系统设置」里下载对话模型。');
+      return;
+    }
+
+    if (st.hasChat) {
+      const cur = st.defaultModel || (st.chatModels && st.chatModels[0] && st.chatModels[0].name) || '';
+      mark('chat', 'ok', `已就绪 · 本机共 <b>${st.chatModels.length}</b> 个对话模型` +
+        (cur ? ` · 当前使用 <code>${esc(cur)}</code>` : ' · 尚未选择默认模型'));
+      return;
+    }
+
+    const t = st.task || null;
+    const running = t && !t.done && !t.error && !taskIsEmbed(st);
+
+    // 下载中（后台任务可能在上次会话就开始了，这里接着订阅）
+    if (running) {
+      mark('chat', 'warn', '正在下载对话模型 <code>' + esc(t.model) + '</code>…');
+      $('chat-bar').classList.add('on');
+      subscribeProgress();
+      return;
+    }
+
+    const rec = st.chatRecommended;
+    if (t && t.error && !taskIsEmbed(st)) {
+      mark('chat', 'err', '上次下载失败：' + esc(t.error) + '。可以重试。');
+    } else {
+      const sizeTxt = rec && rec.size ? `（${rec.size}）` : '';
+      const label = rec ? (rec.label || rec.model) : '推荐模型';
+      mark('chat', 'warn', '本机尚无对话模型。下载 <code>' + esc(rec ? rec.model : '推荐模型') + '</code>' + sizeTxt +
+        `（${esc(label)}）后，才能进行本地问答与文档撰写。`);
+    }
+
+    const btn = document.createElement('button');
+    btn.className = 'btn';
+    btn.textContent = (t && t.error && !taskIsEmbed(st)) ? '重新下载' : '立即下载';
+    btn.onclick = () => startDownload(btn, rec ? rec.model : null, 'chat');
+    act.appendChild(btn);
+    act.style.display = '';
+  }
+
+  function renderEmbed(st) {
+    const act = $('embed-act');
+    const later = $('btn-later');
+    act.innerHTML = '';
+    act.style.display = 'none';
+
+    if (st.hasEmbed) {
+      mark('embed', 'ok', `已就绪 · 当前使用 <code>${esc(st.current || st.saved || '自动挑选')}</code>` +
+        (st.embedModels && st.embedModels.length > 1 ? `（本机共 ${st.embedModels.length} 个可选）` : ''));
+      return;
+    }
+
+    if (!st.ollamaUp) {
+      mark('embed', 'warn', '无法检测：Ollama 未运行。启动 Ollama 后重启应用，可在「系统设置」里下载向量化模型。');
+      return;
+    }
+
+    const t = st.task || null;
+    const running = t && !t.done && !t.error && taskIsEmbed(st);
+    const failed = t && !!t.error && taskIsEmbed(st);
+
+    // 下载中（后台任务可能在上次会话就开始了，这里接着订阅）
+    if (running) {
+      mark('embed', 'warn', '正在下载向量化模型 <code>' + esc(t.model) + '</code>…');
+      $('embed-bar').classList.add('on');
+      subscribeProgress();
+      return;
+    }
+
+    if (failed) {
+      mark('embed', 'err', '上次下载失败：' + esc(t.error) + '。可以重试。');
+    } else if (st.dismissed) {
+      mark('embed', 'warn', '本机缺少向量化模型，已选择稍后下载。可随时在「系统设置」里补装。');
+    } else {
+      const rec = (st.recommended && st.recommended.model) || 'bge-m3';
+      const sizeTxt = st.recommended && st.recommended.size ? `（${st.recommended.size}）` : '（约 1.2 GB）';
+      mark('embed', 'warn', '本机尚无向量化模型。下载 <code>' + esc(rec) + '</code>' + sizeTxt +
+        ' 后，知识库才能做语义检索。');
+    }
+
+    const btn = document.createElement('button');
+    btn.className = 'btn';
+    btn.textContent = failed ? '重新下载' : '立即下载';
+    btn.onclick = () => startDownload(btn, null, 'embed');
+    act.appendChild(btn);
+    act.style.display = '';
+
+    if (!st.dismissed) {
+      later.style.display = '';
+    }
+  }
+
+  async function startDownload(btn, model, stepKey) {
+    const barId = stepKey === 'chat' ? 'chat-bar' : 'embed-bar';
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spin"></span>正在启动下载…';
+    try {
+      const r = await fetch('/api/bootstrap/download', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(model ? { model } : {}),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || '启动下载失败');
+      $(barId).classList.add('on');
+      mark(stepKey, 'warn', '正在下载模型，可关掉此窗口，下载会在后台继续…');
+      $(stepKey + '-act').innerHTML = '';
+      subscribeProgress();
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = '立即下载';
+      $('foot-hint').textContent = '下载启动失败：' + e.message;
+      $('foot-hint').style.color = 'var(--err)';
+    }
+  }
+
+  function subscribeProgress() {
+    if (es) return;
+    try {
+      es = new EventSource('/api/bootstrap/progress');
+    } catch (_) { return; }
+    es.onmessage = (ev) => {
+      let m;
+      try { m = JSON.parse(ev.data); } catch (_) { return; }
+      // 同一时刻只有一个后台下载任务：用它的 model 名判断属于「向量化」还是「对话」
+      const isEmbed = taskIsEmbed(state);
+      const stepKey = isEmbed ? 'embed' : 'chat';
+      const bar = $(stepKey + '-bar');
+      const fill = bar ? bar.querySelector('i') : null;
+      if (!fill) return;
+      if (m.type === 'progress') {
+        // 后端 percent 可能还没算出来（刚起步时 total=0），退化成用已下载/总量估算
+        let pct = m.percent;
+        if (pct == null && m.total) pct = Math.round((m.completed || 0) / m.total * 100);
+        pct = Math.max(0, Math.min(100, pct || 0));
+        fill.style.width = pct + '%';
+        $('t-' + stepKey).innerHTML = `正在下载 <code>${esc(m.model || 'bge-m3')}</code> · ${pct}%` +
+          (m.total ? `（${fmt(m.completed)} / ${fmt(m.total)}）` : ' · ' + esc(m.status || '准备中'));
+      } else if (m.type === 'done') {
+        fill.style.width = '100%';
+        closeStream();
+        $(stepKey + '-bar').classList.remove('on');
+        setTimeout(refresh, 600);
+      } else if (m.type === 'error') {
+        closeStream();
+        $(stepKey + '-bar').classList.remove('on');
+        const msg = m.message || m.error || '未知原因';
+        const fn = stepKey === 'embed' ? renderEmbed : renderChat;
+        mark(stepKey, 'err', '下载失败：' + esc(msg));
+        fn(Object.assign({}, state || {}, { task: { error: msg, done: false } }));
+      }
+    };
+    es.onerror = () => { closeStream(); };
+  }
+
+  function fmt(bytes) {
+    if (!bytes) return '0 B';
+    const u = ['B', 'KB', 'MB', 'GB'];
+    let i = 0, n = bytes;
+    while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+    return n.toFixed(n >= 10 || i === 0 ? 0 : 1) + ' ' + u[i];
+  }
+
+  function closeStream() {
+    if (es) { try { es.close(); } catch (_) {} es = null; }
+  }
+
+  $('btn-start').onclick = () => {
+    closeStream();
+    if (window.lingxiDesktop && window.lingxiDesktop.finishSetup) window.lingxiDesktop.finishSetup();
+    else window.close();
+  };
+
+  $('btn-later').onclick = async () => {
+    try {
+      await fetch('/api/bootstrap/dismiss', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+    } catch (_) {}
+    // 稍后下载 = 收尾这个向导，别让用户卡在这一步
+    $('btn-start').click();
+  };
+
+  $('btn-open-dir').onclick = () => {
+    if (window.lingxiDesktop && window.lingxiDesktop.openDataDir) window.lingxiDesktop.openDataDir();
+  };
+
+  // 无边框窗口没有系统关闭按钮，右上角这个自己画
+  $('btn-close').onclick = () => {
+    if (window.lingxiDesktop && window.lingxiDesktop.winControl) window.lingxiDesktop.winControl('close');
+    else window.close();
+  };
+
+  loadPaths();
+  refresh().then(() => {
+    if (state && state.task && !state.task.done && !state.task.error) subscribeProgress();
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+{
+  "name": "lingxi-assistant",
+  "version": "0.7.3",
+  "private": true,
+  "description": "灵犀智能助手 —— 本地优先的文档问答与生成工作台",
+  "author": "Lingxi",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "node server.js",
+    "desktop": "electron .",
+    "stage:server": "node scripts/stage-server.js",
+    "dist": "electron-builder",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "dist:dir": "electron-builder --dir"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "express": "^5.3.0",
+    "multer": "^2.5.0"
+  },
+  "devDependencies": {
+    "electron": "^45.2.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.lingxi.assistant",
+    "productName": "Lingxi",
+    "copyright": "Copyright © 2026",
+    "directories": {
+      "output": "release"
+    },
+    "beforePack": "scripts/before-pack.js",
+    "afterPack": "scripts/after-pack.js",
+    "files": [
+      "**/*",
+      "!server.js",
+      "!index.html",
+      "!app.js",
+      "!styles.css",
+      "!lib/**",
+      "lib/ollama-launch.js",
+      "!data/**",
+      "!tests/**",
+      "!scripts/**",
+      "!build/**",
+      "!release/**",
+      "!runtime/**",
+      "!dist*/**",
+      "!out*/**",
+      "!buildout*/**",
+      "!lingxi-*/**",
+      "!.git/**",
+      "!.tmp*/**",
+      "!node_modules/**",
+      "!electron/setup.html",
+      "!electron/quick.html",
+      "!*.png",
+      "!*.txt",
+      "!*.log",
+      "!*.md",
+      "!s1*.json",
+      "!s2req.json",
+      "!datadir.json",
+      "!_*",
+      "electron/tray.png",
+      "electron/icon.png",
+      "electron/floaty.html",
+      "electron/capture.html",
+      "electron/quick-preload.js"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "assets/logo.png"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.productivity"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": {
+      "provider": "generic",
+      "url": "https://example.com/lingxi/updates/"
+    }
+  }
+}

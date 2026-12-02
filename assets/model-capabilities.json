@@ -1,0 +1,33 @@
+{
+  "_note": "模型能力清单（保守默认，可编辑）。stacks: 0=不支持 1=勉强 2=可胜任 3=擅长；maxComplexity: 1-5。用户调整写审计。此文件随包放 assets/，首次运行复制到 data/coding/ 后以 data 副本为准。",
+  "version": 1,
+  "models": [
+    {
+      "id": "ollama/deepseek-r1:1.5b",
+      "label": "本地 deepseek-r1 1.5B",
+      "source": "local",
+      "contextWindow": 8192,
+      "stacks": { "node": 2, "static-web": 2, "python": 1, "go": 0, "rust": 0 },
+      "maxComplexity": 2,
+      "status": "active"
+    },
+    {
+      "id": "ollama/qwen2.5:1.5b",
+      "label": "本地 qwen2.5 1.5B",
+      "source": "local",
+      "contextWindow": 8192,
+      "stacks": { "node": 2, "static-web": 2, "python": 1, "go": 0, "rust": 0 },
+      "maxComplexity": 2,
+      "status": "active"
+    },
+    {
+      "id": "cloud/default",
+      "label": "云端模型（当前配置的任一云端条目）",
+      "source": "cloud",
+      "contextWindow": 131072,
+      "stacks": { "node": 3, "static-web": 3, "python": 3, "go": 2, "rust": 2 },
+      "maxComplexity": 5,
+      "status": "active"
+    }
+  ]
+}

@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<!--LINGXI_THEME-->
+<!--LINGXI_USER-->
+<script>
+/* 主题必须在 <head> 里定下来：此时 body 还没解析、浏览器还没绘制，
+   所以不会出现「先白一下再翻深色」。服务端会把上一行的占位替换成
+   window.__LINGXI_THEME__ 的真实配置；直接用静态服务打开时走默认浅色。 */
+(function () {
+  var boot = window.__LINGXI_THEME__ || { mode: 'light', theme: 'light' };
+  var el = document.documentElement;
+  el.dataset.theme = boot.theme === 'dark' ? 'dark' : 'light';
+  el.dataset.themeMode = boot.mode || 'light';
+})();
+/* 头像底色：由昵称算出一个稳定色相。色相池限定在 150~265（青绿→蓝→紫），
+   保证任意昵称都落在本站的冷色系里，不会冒出橙色、洋红这类跑调的颜色；
+   同一昵称永远得到同一个色，换主题、重启都不会变色。 */
+window.__avatarHue = function (name) {
+  var s = String(name || ''), h = 0;
+  for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 100003;
+  return 150 + (h % 116);
+};
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<!--LINGXI_VERSION-->
+<title>灵犀智能助手</title>
+<link rel="icon" href="/assets/logo.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Geist:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="styles.css?v=6" />
+</head>
+<body>
+<div class="app">
+  <!-- ===================== 标题栏 ===================== -->
+  <header class="titlebar">
+    <!-- 左侧留空：原来这里是 macOS 风格的三色圆点，桌面壳已有自己的窗口按钮，重复且占位置 -->
+    <div class="tb-left"></div>
+    <div class="appname">灵犀智能助手</div>
+    <div class="tb-right">
+      <button class="theme-quick" id="theme-quick" type="button" title="切换深浅主题" aria-label="切换深浅主题">
+        <svg class="iq-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <svg class="iq-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+      <div class="status-pill" id="topbar-status"><span class="live"></span><span id="topbar-status-text">本地模型已就绪</span></div>
+      <!-- 无边框窗口没有系统按钮，这几个由页面自己画；浏览器里不显示 -->
+      <div class="win-controls" id="winControls">
+        <button class="win-btn" data-win="minimize" title="最小化" aria-label="最小化">
+          <svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg>
+        </button>
+        <button class="win-btn" data-win="maximize" title="最大化" aria-label="最大化">
+          <svg class="ico-max" viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7" rx="1"/></svg>
+          <svg class="ico-restore" viewBox="0 0 12 12"><rect x="2" y="4.5" width="5.5" height="5.5" rx="1"/><path d="M4.2 4.2V2.7A0.7 0.7 0 0 1 4.9 2h4.4a0.7 0.7 0 0 1 0.7 0.7v4.4a0.7 0.7 0 0 1-0.7 0.7H8"/></svg>
+        </button>
+        <button class="win-btn close" data-win="close" title="关闭" aria-label="关闭">
+          <svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3L3 9"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="shell-body">
+    <!-- ===================== 侧边栏 ===================== -->
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="logo">
+          <img src="/assets/logo.png" alt="灵犀智能助手" />
+        </span>
+        <span class="brand-name">灵犀智能助手</span>
+      </div>
+
+      <button class="newchat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        新建对话
+      </button>
+
+      <nav class="nav">
+        <button class="nav-item active" data-target="screen-qa">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-8.5 8.5 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5z"/></svg>
+          智能问答
+        </button>
+        <button class="nav-item" data-target="screen-doc">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          文档生成
+        </button>
+        <button class="nav-item" data-target="screen-kb">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+          知识库管理
+        </button>
+        <button class="nav-item" data-target="screen-tasks">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
+          定时任务
+        </button>
+        <button class="nav-item" data-target="screen-model">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
+          模型管理
+        </button>
+        <button class="nav-item" data-target="screen-mcp">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0 5 5l-9.4 9.4a2.8 2.8 0 0 1-4-4l9.4-9.4z"/><path d="M17.5 3.5 20.5 6.5"/><path d="M6 18l1.5 1.5"/></svg>
+          工具接入
+        </button>
+        <button class="nav-item" data-target="screen-skills">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.4 5 5.6.8-4 4 1 5.6-5-2.7-5 2.7 1-5.6-4-4 5.6-.8z"/></svg>
+          技能
+        </button>
+        <button class="nav-item" data-target="screen-set">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          系统设置
+        </button>
+      </nav>
+
+      <div class="hist" id="hist">
+        <div class="hist-head">
+          <span>最近对话</span>
+          <button class="hist-clear" id="hist-clear" type="button">清空</button>
+        </div>
+        <div class="proj-bar" id="proj-bar" hidden>
+          <select class="proj-select" id="proj-select" aria-label="按项目筛选对话"><option value="">全部对话</option></select>
+          <button class="proj-btn" id="proj-add" type="button" title="新建项目">+</button>
+          <button class="proj-btn" id="proj-ren" type="button" title="重命名当前项目" hidden>✎</button>
+          <button class="proj-btn" id="proj-del" type="button" title="删除项目（不会删除里面的对话）" hidden>×</button>
+        </div>
+        <input class="proj-input" id="proj-input" type="text" maxlength="40" placeholder="项目名称，回车保存" hidden>
+        <input class="hist-search" id="hist-search" type="search" placeholder="搜索对话标题…" autocomplete="off" aria-label="搜索历史对话">
+        <div class="hist-list" id="hist-list"></div>
+      </div>
+
+      <div class="spacer"></div>
+
+      <div class="profile" id="side-profile">
+        <span class="avatar" id="side-avatar"></span>
+        <div class="pinfo">
+          <span class="pname" id="side-pname"></span>
+          <span class="prole" id="side-prole"></span>
+        </div>
+        <span class="ver-badge" id="side-ver"></span>
+      </div>
+    </aside>
+
+    <script>
+    /* 左下角账户信息：紧跟在 aside 之后同步填充。此时元素已解析但页面还没绘制，
+       所以用户看到的第一次就是完整内容，不会「先空一格再撑开」跳一下。
+       真实值由服务端内联进 window.__LINGXI_USER__；直接静态打开时退回中性默认值。 */
+    (function () {
+      var u = window.__LINGXI_USER__ || { name: '本机用户', role: '本地账户' };
+      var av = document.getElementById('side-avatar');
+      var nm = document.getElementById('side-pname');
+      var rl = document.getElementById('side-prole');
+      if (av) {
+        av.textContent = u.initial || String(u.name || '·').charAt(0);
+        av.style.setProperty('--avatar-h', window.__avatarHue(u.name));
+      }
+      if (nm) nm.textContent = u.name;
+      if (rl) rl.textContent = u.role;
+      var ver = document.getElementById('side-ver');
+      if (ver) ver.textContent = 'v' + (window.__LINGXI_VERSION__ || '0.0.0');
+    })();
+    </script>
+
+    <!-- ===================== 内容区 ===================== -->
+    <main class="content">
+
+      <!-- 运行环境提示条：缺 Ollama / 缺对话模型时常驻在内容区顶部。
+           向导只在首启弹一次，之后换机器、重装、删掉 Ollama 都会走到这里。 -->
+      <div class="env-bar" id="env-bar" hidden>
+        <span class="env-ico" id="env-ico" aria-hidden="true">!</span>
+        <div class="env-txt">
+          <div class="env-t" id="env-title"></div>
+          <div class="env-d" id="env-desc"></div>
+        </div>
+        <div class="env-act" id="env-act"></div>
+        <button class="env-x" id="env-x" type="button" title="本次先不看（重启后若仍未解决会再提示）" aria-label="关闭提示">×</button>
+      </div>
+
+      <!-- ========== S1 智能问答 ========== -->
+      <section class="screen active" id="screen-qa">
+        <div class="header">
+          <div class="h-left">
+            <div class="h-title-row">
+              <div class="h-title">智能问答</div>
+              <!-- 权限档位（能不能）：紧贴标题的主选择器，与右侧「执行」自由度刻意分开，避免两维度混淆 -->
+              <div class="mode-seg" id="mode-seg" role="group" aria-label="权限档位" title="权限档位：决定灵犀这一轮能做什么（聊天 / 工作 / 自我升级）">
+                <span class="mode-seg-label">档位</span>
+                <button type="button" class="ms-btn active" data-mode="chat" title="纯文字回答，不写文件、不跑命令">聊天</button>
+                <button type="button" class="ms-btn" data-mode="work" title="读写项目文件、跑命令与测试、编码做项目">工作</button>
+                <button type="button" class="ms-btn" data-mode="upgrade" title="改造灵犀自身（P0 仅预览）">自我升级</button>
+              </div>
+            </div>
+            <div class="h-sub" id="qa-subtitle" hidden>基于本地知识库的智能对话</div>
+          </div>
+          <div class="h-right">
+            <!-- 执行自由度（要不要先问）：做成与联网/知识库同款的下拉 pill，形态和位置都与「档位」不同 -->
+            <div class="free-ctrl" id="free-ctrl">
+              <button type="button" class="pill free-pill" id="free-pill" title="执行自由度：决定灵犀做事前要不要先问你">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                <span class="free-pill-label">执行</span>
+                <span id="free-pill-text">先确认</span>
+                <svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
+              </button>
+              <div class="free-menu" id="free-seg" role="group" aria-label="执行自由度" hidden>
+                <div class="fm-head">执行自由度<span>决定做事前要不要先问你 · 与档位是两个独立维度</span></div>
+                <button type="button" class="fs-btn" data-freedom="auto">
+                  <span class="fs-name">直接执行</span><span class="fs-desc">规划后直接落盘，不中途等确认</span>
+                </button>
+                <button type="button" class="fs-btn active" data-freedom="plan">
+                  <span class="fs-name">先确认</span><span class="fs-desc">先出计划，你确认后再继续（默认）</span>
+                </button>
+                <button type="button" class="fs-btn" data-freedom="readonly">
+                  <span class="fs-name">仅预览</span><span class="fs-desc">只出计划与 Diff，不落盘、不装环境</span>
+                </button>
+              </div>
+            </div>
+            <button class="pill web-pill" id="web-pill" type="button" title="联网搜索：开启后问答会检索互联网并标注网页来源">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 2.5 15.4 0 18M12 3c-2.5 2.6-2.5 15.4 0 18"/></svg>
+              <span id="web-pill-text">联网关闭</span>
+            </button>
+            <span class="pill kb-pill" id="kb-pill"><span class="dot"></span><span id="kb-pill-text">未启用知识库</span></span>
+            <span class="pill model-pill" id="model-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg><span id="model-pill-text">内置兜底</span></span>
+            <button class="pill fast-pill" id="fast-pill" type="button" title="快速模式：本地问答改用轻量小模型，在内存紧张/纯 CPU 的机器上明显更快（不影响云端与文档生成）">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h7l-1 8 10-12h-7z"/></svg>
+              <span id="fast-pill-text">快速关</span>
+            </button>
+            <div class="kb-menu" id="kb-menu" hidden></div>
+          </div>
+        </div>
+        <div class="hdr-div"></div>
+
+        <div class="chat-area" id="chat-area">
+          <div class="ro-watermark"><span>仅预览 · 本轮不落盘、不装环境、不跑写命令</span></div>
+          <div class="coding-watermark"><span>编码闭环 · 工作档进行中（阶段进度与测试面板见下方）</span></div>
+          <div class="msg bot">
+            <span class="ava"><img class="ava-img" src="/assets/logo.png" alt="灵犀"></span>
+            <div>
+              <div class="bubble" id="qa-greeting">你好，我是灵犀智能助手，由本机模型驱动，对话数据不出本机。到「知识库管理」导入文档后，我就能基于你的资料作答；也可以直接提问。</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="input-bar" id="qa-input-bar">
+          <div class="follow-chip" id="follow-chip" hidden>
+            <span class="fc-ico">↳</span>
+            <span class="fc-txt">正在追问：<span id="follow-txt"></span></span>
+            <button class="fc-x" id="follow-clear" type="button" title="取消追问">×</button>
+          </div>
+          <div class="attach-strip" id="attach-strip" hidden></div>
+          <div class="output-bar" id="output-bar" hidden>
+            <span class="ob-label">本轮产出</span>
+            <button class="output-chip" data-out="word" type="button" title="主 Agent 判断后调用文档导出工具，生成可下载的 Word 文件">📄 Word 文档</button>
+            <button class="output-chip" data-out="ppt" type="button" title="生成 PPT 演示文稿">📊 PPT</button>
+            <button class="output-chip" data-out="excel" type="button" title="生成 Excel 表格">📈 Excel</button>
+            <button class="output-chip" data-out="image" type="button" title="主 Agent 写文生图提示词并调用文生图工具">🖼 图片</button>
+            <button class="output-chip" data-out="video" type="button" title="主 Agent 写视频提示词并调用视频生成工具">🎬 视频</button>
+            <button class="output-chip ob-clear" data-out="text" type="button" title="恢复普通文字回答">纯文字回答</button>
+          </div>
+          <div class="field-wrap">
+            <textarea class="field" id="qa-field" rows="1" placeholder="输入你的问题，Enter 发送，Shift+Enter 换行；可粘贴截图或拖入文件"></textarea>
+            <button class="rewrite-float" id="btn-rewrite" type="button" title="用 AI 改写 / 优化你的问题，让回答更精准">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>
+            </button>
+          </div>
+          <div class="bar-bottom">
+            <div class="tools">
+              <button class="tool-btn labeled" id="btn-attach" type="button" title="添加图片或文件：图片 / PDF / Word / Excel / PPT / 文本，单个不超过 40MB">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                <span>图片 / 文档</span>
+              </button>
+              <button class="tool-btn labeled" id="btn-capture" type="button" title="截图提问：框选屏幕任意区域，直接就这张图提问">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                <span>截图提问</span>
+              </button>
+              <button class="tool-btn labeled" id="btn-image-qa" type="button" title="图片提问：选一张图片，自动按识图模板提问（描述画面 / 提取文字）；模型不支持读图时会明确提示">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+                <span>图片提问</span>
+              </button>
+              <button class="tool-btn labeled" id="btn-output" type="button" title="让主 Agent 判断产出什么：文字 / Word / PPT / Excel / 图片 / 视频">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6v5H4zM14 4h6v5h-6zM4 15h6v5H4z"/><path d="M10 6.5h4M10 6.5v11M14 17.5h4v-11"/></svg>
+                <span id="btn-output-txt">产出方式</span>
+              </button>
+              <!-- 编码项目选择（仅 work 档显示）：放在输入栏工具条，避免超长项目名把顶栏挤到换行 -->
+              <div class="coding-proj-ctrl" id="coding-proj-ctrl" hidden>
+                <button type="button" class="tool-btn labeled coding-proj-pill" id="coding-proj-pill" title="编码项目：工作档下选中项目即可让它写代码、跑测试、自修复；不选则本轮按普通问答处理">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 17-5-5 5-5M16 7l5 5-5 5M14 4l-4 16"/></svg>
+                  <span id="coding-proj-text">选择项目</span>
+                </button>
+                <div class="coding-proj-menu" id="coding-proj-menu" hidden>
+                  <div class="cpm-head">编码项目<span>选中后，工作档下发送消息即触发编码闭环</span></div>
+                  <div class="cpm-list" id="coding-proj-list"></div>
+                  <div class="cpm-new">
+                    <input class="cpm-input" id="coding-proj-name" placeholder="新建项目名，如：天气查询 CLI" />
+                    <select class="cpm-stack" id="coding-proj-stack" title="技术栈">
+                      <option value="node">Node.js</option>
+                      <option value="python">Python</option>
+                    </select>
+                    <button type="button" class="cpm-add" id="coding-proj-add" title="新建编码项目">+</button>
+                  </div>
+                </div>
+              </div>
+              <button class="tool-btn labeled" id="btn-code-window" type="button" title="打开右侧项目窗口：查看生成的项目文件、代码与网页预览">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/><path d="m6.5 9-2 3 2 3M10.5 9l2 3-2 3"/></svg>
+                <span>代码窗口</span>
+              </button>
+              <span class="tool-hint" id="attach-hint"></span>
+            </div>
+            <button class="send" id="btn-send" type="button">
+              <span class="send-txt">发送</span>
+              <svg class="ico-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+              <svg class="ico-stop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7.5" y="7.5" width="9" height="9" rx="2" fill="currentColor" stroke="none"/></svg>
+            </button>
+          </div>
+          <input type="file" id="attach-input" multiple hidden
+                 accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.md,.csv,.json">
+          <input type="file" id="image-qa-input" hidden accept="image/png,image/jpeg,image/webp,image/gif,image/bmp">
+        </div>
+      </section>
+
+      <!-- ========== S2 文档生成 ========== -->
+      <section class="screen" id="screen-doc">
+        <div class="header">
+          <div class="h-left">
+            <div class="h-title">文档生成</div>
+            <div class="h-sub">选择类型与知识库，一键生成结构化文档</div>
+          </div>
+          <div class="h-right"></div>
+        </div>
+        <div class="hdr-div"></div>
+
+        <div class="gen-body">
+          <div class="panel-card">
+            <div class="ph">生成配置</div>
+            <div class="seg" id="doc-seg">
+              <button class="active" data-type="ppt">PPT</button>
+              <button data-type="word">Word</button>
+              <button data-type="excel">Excel</button>
+            </div>
+            <div class="field-row">
+              <label>文档主题</label>
+              <input class="input" id="doc-theme" placeholder="请输入文档主题，如：2026 年度产品规划" />
+            </div>
+            <div class="field-row">
+              <label>附件资料 <span class="ga-label-tip">可选</span></label>
+              <div class="gen-attach-box">
+                <div class="ga-top">
+                  <button class="ga-btn" id="doc-attach-btn" type="button">＋ 上传附件 / 图片</button>
+                  <input type="file" id="doc-attach-file" multiple hidden
+                         accept=".pdf,.doc,.docx,.docm,.wps,.rtf,.odt,.xls,.xlsx,.xlsm,.et,.ods,.ppt,.pptx,.pptm,.dps,.odp,.txt,.md,.csv,.tsv,.json,.log,.xml,.html,.htm,.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif" />
+                  <span class="ga-tip">依据上传内容撰写 · 最多 8 个</span>
+                </div>
+                <div class="ga-list" id="doc-attach-list" hidden></div>
+                <div class="ga-hint" id="doc-attach-hint">支持 PDF / Word / Excel / PPT / 文本与图片；图片需模型支持读图</div>
+              </div>
+            </div>
+            <div class="field-row">
+              <label>引用知识库</label>
+              <div class="select" id="doc-kb-select">
+                <span class="val"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg><span id="doc-kb-val">全产品知识库</span></span>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#8A9199" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+              </div>
+              <div class="kb-menu" id="doc-kb-menu" hidden></div>
+            </div>
+            <div class="field-row">
+              <label>撰写模型</label>
+              <select class="input doc-model-sel" id="doc-model"></select>
+            </div>
+            <div class="ai-row">
+              <div class="ai-tl">
+                <span class="ai-t1">AI 撰写</span>
+                <span class="ai-t2">关闭则用模板秒出</span>
+              </div>
+              <button class="toggle on" id="doc-ai-toggle"><span class="knob"></span></button>
+            </div>
+            <div class="ai-row mem-row">
+              <div class="ai-tl">
+                <span class="ai-t1">记忆与上下文</span>
+                <span class="ai-t2" id="doc-mem-hint">跨会话记住偏好与生成记录</span>
+              </div>
+              <button class="toggle on" id="doc-mem-toggle"><span class="knob"></span></button>
+            </div>
+            <div class="mem-pref" id="doc-mem-pref">
+              <textarea id="doc-mem-extra" rows="2" placeholder="写作偏好（记住后每次生成都会参考）：如面向集团管理层、语气正式简洁、多引用数据、金额单位用亿元"></textarea>
+              <div class="mem-save" id="doc-mem-save">记忆会自动保存</div>
+            </div>
+            <button class="gen-btn" id="doc-gen-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v4M3 5h4M6 17v4M4 19h4M13 3l2.5 6.5L22 12l-6.5 2.5L13 21l-2.5-6.5L4 12l6.5-2.5L13 3z"/></svg>
+              <span id="doc-gen-txt">生成大纲</span>
+            </button>
+            <div class="gen-status" id="doc-status"></div>
+          </div>
+
+          <div>
+            <div class="steps">
+              <div class="step"><span class="num">1</span><span class="stxt">主题解析</span></div>
+              <div class="step"><span class="num">2</span><span class="stxt">大纲生成</span></div>
+              <div class="step"><span class="num pending">3</span><span class="stxt">内容撰写</span></div>
+            </div>
+
+            <div class="outline" id="doc-outline">
+              <div class="oh">文档大纲 <span class="oh-sub" id="doc-outline-hint">填写主题后点「生成大纲」，确认结构再撰写</span>
+                <button class="oh-regen" id="doc-outline-regen" type="button" hidden>重新规划</button>
+              </div>
+              <div class="oi-list" id="doc-outline-list">
+                <div class="oi"><span class="ix">1</span>项目背景与目标</div>
+                <div class="oi"><span class="ix">2</span>现状与问题分析</div>
+                <div class="oi"><span class="ix">3</span>核心方案设计</div>
+                <div class="oi"><span class="ix">4</span>实施路径与计划</div>
+              </div>
+              <div class="dl-wrap" id="doc-dl-wrap" style="display:none">
+                <a class="dl-btn" id="doc-dl" href="#" download>下载生成文档</a>
+                <button class="dl-btn kb" id="doc-to-kb" type="button">存入知识库</button>
+                <span class="dl-meta" id="doc-dl-meta"></span>
+                <span class="kb-status" id="doc-kb-status"></span>
+              </div>
+              <div class="mod-wrap" id="doc-mod-wrap" hidden>
+                <div class="mod-in">
+                  <input id="doc-mod-input" class="mod-input" type="text" placeholder="输入修改意见，如：把第二章语气改正式些 / 补充一节风险管控 / 报价区间整体上调5%" />
+                  <button class="dl-btn mod" id="doc-mod-btn" type="button">修改</button>
+                </div>
+                <div class="mod-hist" id="doc-mod-hist" hidden>
+                  <label class="mod-hist-l">历史版本</label>
+                  <select id="doc-mod-ver" class="mod-sel"></select>
+                  <button class="dl-btn ghost" id="doc-mod-revert" type="button">回退到此版</button>
+                </div>
+                <span class="mod-status" id="doc-mod-status"></span>
+              </div>
+              <div class="doc-refs" id="doc-ref-list" hidden></div>
+            </div>
+
+            <div class="tpl-title">选择模板</div>
+            <div class="tpl-grid" id="doc-tpl">
+              <div class="tpl sel" data-tpl="business"><div class="swatch sw-business"></div><div class="tn">商务蓝</div></div>
+              <div class="tpl" data-tpl="minimal"><div class="swatch sw-minimal"></div><div class="tn">极简白</div></div>
+              <div class="tpl" data-tpl="tech"><div class="swatch sw-tech"></div><div class="tn">科技深色</div></div>
+              <div class="tpl" data-tpl="gradient"><div class="swatch sw-gradient"></div><div class="tn">渐变紫</div></div>
+            </div>
+
+            <div class="tpl-title">我的 PPT 模板 <span class="tpl-tip" id="doc-tpl-user-tip">（上传 .pptx 直接复用其版式与配色）</span></div>
+            <div class="tpl-user" id="doc-tpl-user">
+              <button class="tpl-upload" id="doc-tpl-upload-btn" type="button">＋ 上传 PPT 模板</button>
+              <input type="file" id="doc-tpl-file" accept=".pptx" hidden />
+              <div class="tpl-user-list" id="doc-tpl-user-list"></div>
+            </div>
+
+            <div class="mem-card" id="doc-mem-card">
+              <div class="mem-ch">
+                <span class="mem-ch-t">最近生成</span>
+                <span class="mem-ch-sub" id="doc-mem-sub">跨会话记忆</span>
+                <button class="mem-clear" id="doc-mem-clear">清空</button>
+              </div>
+              <div class="mem-list" id="doc-mem-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== S3 知识库管理 ========== -->
+      <section class="screen" id="screen-kb">
+        <div class="header">
+          <div class="h-left">
+            <div class="h-title">知识库管理</div>
+            <div class="h-sub">支持 PDF、Word、Excel、PPT 与纯文本，导入后自动提取正文并建立向量索引</div>
+          </div>
+          <div class="h-right">
+            <button class="btn ghost" id="kb-url-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              URL 导入
+            </button>
+            <button class="btn ghost" id="kb-folder-btn" type="button" title="选择一个本地文件夹，把里面支持的文件批量导入（不作递归同步，仅导入当前选中的文件）">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+              导入文件夹
+            </button>
+            <button class="btn primary" id="kb-import-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+              导入文档
+            </button>
+            <input type="file" id="kb-file" accept=".pdf,.doc,.docx,.docm,.wps,.rtf,.odt,.xls,.xlsx,.xlsm,.et,.ods,.ppt,.pptx,.pptm,.dps,.odp,.txt,.md,.markdown,.csv,.tsv,.json,.log,.xml,.html,.htm" multiple hidden />
+            <input type="file" id="kb-folder-file" webkitdirectory directory multiple hidden />
+          </div>
+        </div>
+        <div class="hdr-div"></div>
+
+        <div class="kb-body">
+          <div class="kb-tabs" id="kb-tabs"></div>
+
+          <div class="table-card">
+            <div class="thead">
+              <div class="trow">
+                <div>文件名</div><div>类型</div><div>分组</div><div>分块数</div><div>索引状态</div><div>操作</div>
+              </div>
+            </div>
+            <div class="tbody" id="kb-tbody">
+              <div class="empty-hint">暂无文档，点击右上角「导入文档」上传 PDF / Word / Excel / PPT 或文本文件开始建立索引。</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== S3.5 定时任务 ========== -->
+      <section class="screen" id="screen-tasks">
+        <div class="header">
+          <div class="h-left">
+            <div class="h-title">定时任务</div>
+            <div class="h-sub">到点自动提问一次，把回答存成新会话。需要应用保持运行（关闭窗口时选「收进托盘」即可）</div>
+          </div>
+        </div>
+        <div class="hdr-div"></div>
+        <div class="set-body">
+          <div class="set-card">
+            <div class="sc-h"><div class="t">新建任务</div><div class="s">支持「每天固定时间」或「每隔 N 分钟」两种节奏</div></div>
+            <div class="task-form">
+              <label>任务名称<input class="input" id="task-name" maxlength="60" placeholder="例如：每日 AI 新闻简报" /></label>
+              <label>要问的问题<textarea class="input" id="task-prompt" rows="3" maxlength="2000" placeholder="例如：帮我汇总今天的 AI 行业重要新闻，列 5 条要点"></textarea></label>
+              <div class="task-sched">
+                <label>执行频率
+                  <select class="input" id="task-type">
+                    <option value="daily">每天</option>
+                    <option value="interval">每隔 N 分钟</option>
+                  </select>
+                </label>
+                <label id="task-value-label">时间（24 小时制）<input class="input" id="task-value" value="09:00" placeholder="09:00" /></label>
+              </div>
+              <button class="btn primary" id="task-add" type="button">添加任务</button>
+            </div>
+            <div class="set-msg" id="task-msg"></div>
+          </div>
+          <div class="set-card">
+            <div class="sc-h"><div class="t">任务列表</div><div class="s" id="task-count">加载中…</div></div>
+            <div class="task-list" id="task-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== S4 模型管理 ========== -->
+      <section class="screen" id="screen-model">
+        <div class="header">
+          <div class="h-left">
+            <div class="h-title">模型管理</div>
+            <div class="h-sub">配置本地与云端模型，保障离线可用</div>
+          </div>
+          <div class="h-right">
+            <button class="btn primary" id="mm-add-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+              添加模型
+            </button>
+          </div>
+        </div>
+        <div class="hdr-div"></div>
+
+        <div class="mm-body">
+          <div>
+            <div class="mm-col-h">本地模型 <span class="mm-status" id="mm-status">检测本机 Ollama…</span></div>
+            <div class="mm-hint">能力标签：<b class="tg-native">支持工具调用</b> = 模型自带原生工具接口；<b class="tg-text">仅文本协议</b> = 由灵犀用文本指令驱动其调工具，两者都能用，无需换模型。</div>
+            <div id="mm-local-list"></div>
+          </div>
+
+          <div>
+            <div class="mm-col-h">云端模型 <span class="mm-status" id="mm-cloud-status">读取中…</span></div>
+            <div id="mm-cloud-list"></div>
+            <button class="btn ghost mm-cloud-add" id="mm-cloud-add" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+              添加云端模型
+            </button>
+
+            <div class="fb-card">
+              <div class="fc-h">云端总开关</div>
+              <div class="fc-sub">全局唯一的云端开关：关掉后问答回落本地，文档生成也只用本地模型或模板</div>
+              <div class="toggle-row" style="border-top:none;padding-top:4px;">
+                <div class="tl"><span class="t1">启用云端 API</span><span class="t2">本地模型不可用或显式选择云端时调用</span></div>
+                <button class="toggle" id="cloud-enable" data-toggle><span class="knob"></span></button>
+              </div>
+              <div class="cloud-status" id="cloud-status"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== S4.5 工具接入（MCP） ========== -->
+      <section class="screen" id="screen-mcp">
+        <div class="header">
+          <div class="h-left">
+            <div class="h-title">工具接入</div>
+            <div class="h-sub">接入 MCP 服务后，智能问答会按需自动调用工具完成任务</div>
+          </div>
+          <div class="h-right">
+            <button class="btn ghost" id="mcp-copy" type="button">复制 JSON</button>
+            <button class="btn ghost" id="mcp-refresh" type="button">重新探测</button>
+          </div>
+        </div>
+        <div class="hdr-div"></div>
+
+        <div class="set-body">
+          <div class="set-card">
+            <div class="sc-h"><div class="t">运行方式</div><div class="s">自动调用开启后，模型判断问题需要外部数据时会自行规划并调用工具</div></div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">问答时自动调用工具</span><span class="l2" id="mcp-auto-sub">已开启：问答前会先判断是否需要工具（每轮约增加 3~8 秒）</span></div>
+              <button class="toggle" data-toggle data-key="toolsAuto" id="set-toolsauto"><span class="knob"></span></button>
+            </div>
+            <div class="set-msg" id="mcp-mode-msg"></div>
+          </div>
+
+          <div class="set-card">
+            <div class="sc-h"><div class="t">已接入的服务</div><div class="s" id="mcp-count-sub">读取中…</div></div>
+            <div class="mcp-list" id="mcp-list"><div class="mcp-empty">尚无接入的服务</div></div>
+          </div>
+
+          <div class="set-card">
+            <div class="sc-h"><div class="t">接入新服务</div><div class="s">可用表单逐项填写，也可直接粘贴标准 MCP JSON 配置批量导入</div></div>
+            <div class="mcp-tabs">
+              <div class="seg" id="mcp-tab-seg">
+                <button class="active" data-mcp-pane="form" type="button">表单添加</button>
+                <button data-mcp-pane="json" type="button">JSON 导入</button>
+              </div>
+            </div>
+
+            <div class="mcp-pane" data-mcp-body="form">
+              <div class="mcp-add">
+                <div class="mcp-form">
+                  <input class="input mcp-i-name" id="mcp-name" placeholder="服务名称，如 高德地图" />
+                  <select class="input mcp-i-tp" id="mcp-transport">
+                    <option value="stdio">stdio（本地命令）</option>
+                    <option value="http">HTTP（远程地址）</option>
+                  </select>
+                </div>
+                <div id="mcp-stdio-row">
+                  <div class="mcp-form">
+                    <input class="input mcp-i-cmd" id="mcp-command" placeholder="启动命令，如 npx / node" />
+                    <input class="input mcp-i-args" id="mcp-args" placeholder="参数，空格分隔，如 -y @modelcontextprotocol/server-filesystem D:\\data" />
+                  </div>
+                  <div class="mcp-form">
+                    <textarea class="input mcp-ta" id="mcp-env" rows="2" spellcheck="false" placeholder="环境变量（可选），每行一个 KEY=VALUE，如 TAVILY_API_KEY=xxx"></textarea>
+                  </div>
+                </div>
+                <div id="mcp-http-row" hidden>
+                  <div class="mcp-form">
+                    <input class="input mcp-i-url" id="mcp-url" placeholder="https://example.com/mcp" />
+                  </div>
+                  <div class="mcp-form">
+                    <textarea class="input mcp-ta" id="mcp-headers" rows="2" spellcheck="false" placeholder="请求头（可选），每行一个「名称: 值」，如 Authorization: Bearer xxx"></textarea>
+                  </div>
+                </div>
+                <div class="mcp-foot">
+                  <button class="btn primary" id="mcp-add-btn" type="button">添加服务</button>
+                  <span class="mcp-status" id="mcp-status"></span>
+                  <span class="mcp-hint inline">环境变量 / 请求头可留空，也支持粘贴 JSON 对象</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="mcp-pane" data-mcp-body="json" hidden>
+              <div class="mcp-add">
+                <textarea class="mcp-json" id="mcp-json" spellcheck="false" placeholder='粘贴标准 MCP 配置，例如：
+{
+  "mcpServers": {
+    "filesystem": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "D:/data"]
+    },
+    "remote-map": {
+      "type": "http",
+      "url": "https://example.com/mcp",
+      "headers": { "Authorization": "Bearer xxx" }
+    }
+  }
+}'></textarea>
+                <div class="mcp-json-foot">
+                  <button class="btn primary" id="mcp-json-btn" type="button">导入 JSON</button>
+                  <button class="btn ghost" id="mcp-json-export" type="button">载入当前配置</button>
+                  <span class="mcp-status" id="mcp-json-status"></span>
+                </div>
+                <div class="mcp-hint">兼容 <code>{"mcpServers":{...}}</code>、<code>{"servers":[...]}</code>、单个服务对象或数组；同名服务会被覆盖更新，<code>disabled:true</code> 会导入为停用状态。</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== S6 技能 ========== -->
+      <section class="screen" id="screen-skills">
+        <div class="header">
+          <div class="h-left">
+            <div class="h-title">技能</div>
+            <div class="h-sub">从 git 仓库安装技能，问答时按问题自动套用它的做法</div>
+          </div>
+          <div class="h-right">
+            <button class="btn ghost" id="skill-refresh" type="button">刷新</button>
+          </div>
+        </div>
+        <div class="hdr-div"></div>
+
+        <div class="set-body">
+          <div class="set-card">
+            <div class="sc-h">
+              <div class="t">从 git 安装</div>
+              <div class="s">支持 GitHub / Gitee / 任意 git 仓库，也可以填本地已下载好的技能目录</div>
+            </div>
+            <div class="skill-install">
+              <input class="input" id="skill-url" placeholder="https://github.com/用户名/仓库   或   D:\skills\my-skill" />
+              <button class="btn primary" id="skill-install-btn" type="button">安装</button>
+            </div>
+            <div class="skill-opts">
+              <input class="input" id="skill-ref" placeholder="分支（可选，默认主分支）" />
+              <input class="input" id="skill-subdir" placeholder="只装子目录（可选，如 skills/foo）" />
+              <label class="skill-replace"><input type="checkbox" id="skill-replace" /> 已存在时覆盖</label>
+            </div>
+            <div class="set-msg" id="skill-msg"></div>
+            <div class="skill-hint">
+              仓库根目录或 <code>skills/</code> 子目录里需要有 <code>SKILL.md</code>；文件开头可用 <code>---</code> 包裹 <code>name / description / keywords</code>。一个仓库里有多个技能会一起装上。<br />
+              技能只作为「怎么做」的说明注入问答，<b>不会执行里面的任何代码</b>。
+            </div>
+          </div>
+
+          <div class="set-card">
+            <div class="sc-h">
+              <div class="t">已安装的技能</div>
+              <div class="s" id="skill-count-sub">读取中…</div>
+            </div>
+            <div class="mcp-list" id="skill-list"><div class="mcp-empty">还没有安装技能</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== S7 系统设置 ========== -->
+      <section class="screen" id="screen-set">
+        <div class="header">
+          <div class="h-left">
+            <div class="h-title">系统设置</div>
+            <div class="h-sub">管理运行模式、本地数据与关于信息</div>
+          </div>
+          <div class="h-right">
+            <button class="btn ghost" id="set-reset">恢复默认</button>
+          </div>
+        </div>
+        <div class="hdr-div"></div>
+
+        <div class="set-body">
+          <div class="set-card">
+            <div class="sc-h"><div class="t">账户</div><div class="s">只用于左下角的显示，不涉及账号、登录，也不会上传任何数据</div></div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">昵称与角色</span><span class="l2" id="set-user-sub">默认取本机系统账户名，可改成你的名字或岗位</span></div>
+              <div class="user-edit">
+                <span class="avatar avatar-lg" id="set-avatar">·</span>
+                <input class="input user-in" id="set-user-name" maxlength="24" placeholder="昵称" autocomplete="off" spellcheck="false" />
+                <input class="input user-in" id="set-user-role" maxlength="24" placeholder="角色，如：产品经理" autocomplete="off" spellcheck="false" />
+              </div>
+            </div>
+            <div class="set-msg" id="set-user-msg"></div>
+          </div>
+
+          <div class="set-card">
+            <div class="sc-h"><div class="t">智能体人设</div><div class="s">给助手补充一段固定设定（身份、语气、回答风格），所有对话都会遵循；不会覆盖防编造等安全规则</div></div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">自定义指令</span><span class="l2" id="set-persona-sub">留空 = 使用默认人设；例：你是资深律师，回答时优先引用法条</span></div>
+              <textarea class="input persona-in" id="set-persona" rows="4" maxlength="2000" placeholder="例如：你是一名耐心的编程导师，回答先给结论再解释原理，不确定时明确说明…" spellcheck="false"></textarea>
+            </div>
+            <div class="set-msg" id="set-persona-msg"></div>
+          </div>
+
+          <div class="set-card">
+            <div class="sc-h"><div class="t">外观</div><div class="s">界面配色方案，只影响显示，不改动任何内容与数据</div></div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">主题</span><span class="l2" id="set-theme-sub">浅色：内容区与侧边栏都使用浅色</span></div>
+              <div class="theme-pick" role="radiogroup" aria-label="界面主题">
+                <button type="button" class="tp" data-theme-opt="light" role="radio" aria-checked="true">浅色</button>
+                <button type="button" class="tp" data-theme-opt="dark" role="radio" aria-checked="false">深色</button>
+                <button type="button" class="tp" data-theme-opt="auto" role="radio" aria-checked="false">跟随时间</button>
+              </div>
+            </div>
+            <div class="set-row" id="set-row-theme-time" hidden>
+              <div class="rl"><span class="l1">浅色时段</span><span class="l2">这段时间内用浅色，其余时间自动转深色（可跨午夜，如 20:00 至 06:00）</span></div>
+              <div class="theme-time">
+                <input class="input theme-time-in" id="set-theme-start" type="time" step="60" aria-label="浅色时段开始" />
+                <span class="theme-time-sep">至</span>
+                <input class="input theme-time-in" id="set-theme-end" type="time" step="60" aria-label="浅色时段结束" />
+              </div>
+            </div>
+            <div class="set-msg" id="set-theme-msg"></div>
+          </div>
+
+          <div class="set-card">
+            <div class="sc-h"><div class="t">运行模式</div><div class="s">控制模型调用与数据流转方式，修改后立即生效</div></div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">当前生效</span><span class="l2" id="set-effective-sub">正在读取运行状态…</span></div>
+              <span class="rval" id="set-effective">—</span>
+            </div>
+            <div class="set-row" id="set-row-offline">
+              <div class="rl"><span class="l1">离线优先</span><span class="l2">完全本地运行，数据不离开本机（云端模型与联网检索一并停用）</span></div>
+              <button class="toggle" data-toggle data-key="offline" id="set-offline"><span class="knob"></span></button>
+            </div>
+            <!-- 云端相关只有「模型管理 → 云端模型」里的那一个总开关，这里不再重复出现 -->
+            <div class="set-row" id="set-row-web">
+              <div class="rl"><span class="l1">允许联网搜索</span><span class="l2" id="set-web-sub">智能问答会检索互联网并标注网页来源</span></div>
+              <button class="toggle" data-toggle data-key="webEnabled" id="set-web"><span class="knob"></span></button>
+            </div>
+            <div class="set-row" id="set-row-thinking">
+              <div class="rl"><span class="l1">深度思考</span><span class="l2" id="set-thinking-sub">开启后模型先思考再作答，思考过程显示为「推理过程」。本地 CPU 上会明显变慢，建议难题再用</span></div>
+              <div class="theme-pick" role="radiogroup" aria-label="深度思考档位">
+                <button type="button" class="tp" data-thinking-opt="off" role="radio" aria-checked="true">关闭</button>
+                <button type="button" class="tp" data-thinking-opt="normal" role="radio" aria-checked="false">标准</button>
+                <button type="button" class="tp" data-thinking-opt="deep" role="radio" aria-checked="false">深想</button>
+              </div>
+            </div>
+            <div class="set-row" id="set-row-smartskip">
+              <div class="rl"><span class="l1">简单问题免检索</span><span class="l2">常识、算术类问题直接作答，不联网不查库（更准也更快）</span></div>
+              <button class="toggle" data-toggle data-key="smartSkip" id="set-smartskip"><span class="knob"></span></button>
+            </div>
+            <div class="set-row" id="set-row-reuse">
+              <div class="rl"><span class="l1">复用历史答案</span><span class="l2">时效性强的问题（今天 / 天气 / 股价 / 名次）每次重新查；一般问题重复提问时沿用已有答案，回答更稳定也更快。回答上可点「重新查询」强制重查</span></div>
+              <button class="toggle" data-toggle data-key="answerReuse" id="set-answerreuse"><span class="knob"></span></button>
+            </div>
+            <div class="set-row" id="set-row-reuse-cross">
+              <div class="rl"><span class="l1">允许跨会话找答案</span><span class="l2">关闭后只在当前对话的上下文里找历史答案</span></div>
+              <button class="toggle" data-toggle data-key="answerReuseCrossConv" id="set-reuse-cross"><span class="knob"></span></button>
+            </div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">二阶段精排</span><span class="l2">用本地模型对检索候选重新打分（每次问答约增加 10 秒）</span></div>
+              <button class="toggle" data-toggle data-key="rerank" id="set-rerank"><span class="knob"></span></button>
+            </div>
+            <div class="set-msg" id="set-mode-msg"></div>
+          </div>
+
+          <div class="set-card">
+            <div class="sc-h"><div class="t">内容安全</div><div class="s">本机规则层：不调用外部审核服务，问题与答案都不出本机；拦截记录只写本机 data/safety.log</div></div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">启用内容安全检查</span><span class="l2">总开关。关闭后前置预检与回答二次审核一并停用</span></div>
+              <button class="toggle" data-toggle data-key="safetyEnabled" id="set-safety-enabled"><span class="knob"></span></button>
+            </div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">前置输入预检</span><span class="l2">命中就不进推理、不联网、不耗 token；防护 / 科普 / 法律咨询等正当语境自动豁免</span></div>
+              <button class="toggle" data-toggle data-key="safetyCheckInput" id="set-safety-input"><span class="knob"></span></button>
+            </div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">回答二次审核</span><span class="l2">生成完成后整段检查，命中则整体替换答案（密钥、证件号、内部提示词、脚本注入）</span></div>
+              <button class="toggle" data-toggle data-key="safetyCheckOutput" id="set-safety-output"><span class="knob"></span></button>
+            </div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">白名单短语</span><span class="l2">正常问法被误伤时，用逗号分隔添加；命中任一短语即整条放行</span></div>
+              <div class="rag-actions">
+                <input class="input safety-wl" id="set-safety-whitelist" type="text" placeholder="例如：木马程序，炸药历史" />
+                <button class="btn ghost" id="set-safety-wl-save" type="button">保存</button>
+              </div>
+            </div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">拦截记录</span><span class="l2">仅存本机，含时间、阶段、类别与脱敏片段，便于排查误伤</span></div>
+              <div class="rag-actions">
+                <span class="rval" id="set-safety-log-count">—</span>
+                <button class="btn ghost" id="set-safety-log-btn" type="button">查看</button>
+              </div>
+            </div>
+            <pre class="safety-log" id="set-safety-log-list" hidden></pre>
+            <div class="set-msg" id="set-safety-msg"></div>
+          </div>
+
+          <div class="set-card">
+            <div class="sc-h"><div class="t">窗口与退出</div><div class="s">控制关闭主窗口时的行为，以及桌面右下角的动态活动图标</div></div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">关闭主窗口时</span><span class="l2" id="set-close-sub">收进托盘继续后台运行（保留索引 / 下载不中断）</span></div>
+              <div class="seg close-seg" id="set-close-seg" role="radiogroup" aria-label="关闭主窗口时">
+                <button type="button" class="seg-btn" data-close-action="tray" role="radio" aria-checked="true">收进托盘</button>
+                <button type="button" class="seg-btn" data-close-action="quit" role="radio" aria-checked="false">直接退出</button>
+              </div>
+            </div>
+            <div class="set-row" id="set-row-floaty">
+              <div class="rl"><span class="l1">桌面悬浮球</span><span class="l2">关闭后留在桌面右下角，显示后台活动状态（可拖动、单击唤起主界面）</span></div>
+              <button class="toggle" data-toggle data-key="floatyEnabled" id="set-floaty"><span class="knob"></span></button>
+            </div>
+            <div class="set-msg" id="set-close-msg"></div>
+          </div>
+
+          <div class="set-card">
+            <div class="sc-h"><div class="t">知识库检索参数</div><div class="s">控制文档切分粒度与每次问答注入的片段数量</div></div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">向量化模型</span><span class="l2" id="set-embed-sub">用于把文档和问题转成向量，切换后旧向量会作废并自动重建</span></div>
+              <div class="rag-actions">
+                <button class="btn ghost" id="set-embed-download" hidden>下载模型</button>
+                <select class="input rag-select" id="set-embed-model"></select>
+              </div>
+            </div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">分块长度</span><span class="l2">单个片段的目标字数（200–2000）：越大上下文越完整，检索粒度越粗</span></div>
+              <input class="input rag-num" id="set-rag-chunk" type="number" min="200" max="2000" step="50" />
+            </div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">分块重叠</span><span class="l2">相邻片段的重叠字数（0–400）：防止关键句被切断在块边界</span></div>
+              <input class="input rag-num" id="set-rag-overlap" type="number" min="0" max="400" step="10" />
+            </div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">召回片段数</span><span class="l2">每次问答最多注入几个片段（1–12）：越大信息越全，但更慢、更易跑题</span></div>
+              <input class="input rag-num" id="set-rag-topk" type="number" min="1" max="12" step="1" />
+            </div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">保存与重建</span><span class="l2">召回片段数保存后立即生效；分块参数只影响新导入的文档，存量需重建索引</span></div>
+              <div class="rag-actions">
+                <button class="btn ghost" id="set-rag-rebuild">重建索引</button>
+                <button class="btn primary" id="set-rag-save">保存参数</button>
+              </div>
+            </div>
+            <div class="set-msg" id="set-rag-msg"></div>
+          </div>
+
+          <div class="set-card">
+            <div class="sc-h"><div class="t">数据存储目录</div><div class="s">本地模型、知识库与对话数据的存放位置</div></div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">当前目录</span><span class="l2 path-val" id="set-datadir">读取中…</span></div>
+              <button class="btn ghost" id="set-open-dir">打开目录</button>
+              <button class="btn ghost" id="set-changedir">更改目录</button>
+            </div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">已占用空间</span><span class="l2" id="set-size-detail">知识库索引 · 原始文档 · 对话记录</span></div>
+              <span class="rval" id="set-disksize">—</span>
+            </div>
+          </div>
+
+          <div class="set-card">
+            <div class="sc-h"><div class="t">数据管理</div><div class="s">备份与恢复知识库、对话与配置</div></div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">导出全部数据</span><span class="l2">备份知识库、对话与配置到本地文件（不含云端密钥）</span></div>
+              <button class="btn ghost" id="set-export">导出</button>
+            </div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">导入数据</span><span class="l2">从备份文件恢复，覆盖当前知识库与对话</span></div>
+              <button class="btn ghost" id="set-import">导入</button>
+              <input type="file" id="set-import-file" accept="application/json,.json" hidden />
+            </div>
+            <div class="set-msg" id="set-data-msg"></div>
+          </div>
+
+          <div class="set-card">
+            <div class="sc-h"><div class="t">运行环境</div><div class="s">本地问答与撰写依赖 Ollama；没装时仍可用云端模型与知识库检索</div></div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">Ollama 模型服务</span><span class="l2" id="set-ollama-sub">检测中…</span></div>
+              <span class="rval" id="set-ollama-state">—</span>
+            </div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">本机模型</span><span class="l2" id="set-models-sub">检测中…</span></div>
+              <div class="rag-actions">
+                <button class="btn ghost" id="set-recheck">重新检测</button>
+                <button class="btn ghost" id="set-open-wizard">运行初始化向导</button>
+              </div>
+            </div>
+            <div class="set-row" id="set-row-getollama" hidden>
+              <div class="rl"><span class="l1">还没安装 Ollama</span><span class="l2">先下载安装（Windows 10 及以上，约 180 MB），装完启动它，再点上面的「重新检测」</span></div>
+              <button class="btn primary" id="set-get-ollama">下载 Ollama</button>
+            </div>
+            <div class="set-row" id="set-row-startollama" hidden>
+              <div class="rl"><span class="l1">Ollama 已安装但未启动</span><span class="l2">本应用可以直接拉起本机 Ollama 服务，不必去开始菜单手动打开</span></div>
+              <button class="btn primary" id="set-start-ollama">启动 Ollama</button>
+            </div>
+            <div class="set-msg" id="set-env-msg"></div>
+          </div>
+
+          <div class="set-card">
+            <div class="sc-h"><div class="t">关于灵犀</div><div class="s">本地优先的 AI 智能助手</div></div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">当前版本</span><span class="l2" id="set-env">读取中…</span></div>
+              <span class="rval" id="set-version">—</span>
+            </div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">更新日志</span><span class="l2">查看每个版本升级了什么</span></div>
+              <button class="btn ghost" id="set-changelog">查看全部</button>
+            </div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">运行自检</span><span class="l2">逐项检查模型、依赖与开关是否真的生效</span></div>
+              <button class="btn primary" id="set-diag-btn">运行自检</button>
+            </div>
+            <div class="set-row">
+              <div class="rl"><span class="l1">卸载灵犀</span><span class="l2" id="set-uninstall-sub">移除程序本身；本地数据（知识库、对话、配置）默认保留，需要时可在数据目录里手动删除</span></div>
+              <button class="btn danger" id="set-uninstall">卸载</button>
+            </div>
+            <div class="set-diag" id="set-diag"></div>
+            <div class="set-foot">Copyright 2026 灵犀智能 · 本地优先，数据不出本机</div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ===================== 项目抽屉（0.7.2 · 右侧文件查看 / 内置预览） ===================== -->
+    <aside class="project-drawer" id="project-drawer" hidden aria-label="项目文件查看器">
+      <div class="pd-head">
+        <div class="pd-pick-wrap">
+          <span class="pd-pick-label">项目</span>
+          <select class="pd-pick" id="pd-project" title="选择编码项目"></select>
+          <span class="pd-status" id="pd-status"></span>
+        </div>
+        <div class="pd-actions" role="toolbar" aria-label="查看器操作">
+          <button class="pd-ibtn" id="pd-search-btn" type="button" title="搜索文件与代码（Ctrl/⌘+F）" aria-label="搜索">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          </button>
+          <button class="pd-ibtn" id="pd-split-btn" type="button" title="分栏对比：左右并排查看两个文件" aria-label="分栏对比">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>
+          </button>
+          <button class="pd-ibtn" id="pd-newwin-btn" type="button" title="在新窗口打开项目预览" aria-label="新窗口打开">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+          </button>
+          <button class="pd-ibtn" id="pd-full-btn" type="button" title="全屏查看（再点还原）" aria-label="全屏">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+          </button>
+          <span class="pd-actions-sep"></span>
+          <button class="pd-close" id="pd-close" type="button" title="关闭项目抽屉" aria-label="关闭项目抽屉">×</button>
+        </div>
+      </div>
+
+      <!-- 搜索栏（搜索按钮 / Ctrl+F 展开） -->
+      <div class="pd-searchbar" id="pd-searchbar" hidden>
+        <svg class="pd-search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input class="pd-search-input" id="pd-search-input" type="text" placeholder="搜索文件名或代码内容…" autocomplete="off" spellcheck="false" />
+        <span class="pd-search-count" id="pd-search-count"></span>
+        <button class="pd-search-nav" id="pd-search-prev" type="button" title="上一个匹配">‹</button>
+        <button class="pd-search-nav" id="pd-search-next" type="button" title="下一个匹配">›</button>
+        <button class="pd-search-nav pd-search-close" id="pd-search-close" type="button" title="关闭搜索（Esc）">×</button>
+      </div>
+
+      <div class="pd-tabs" role="tablist">
+        <button class="pd-tab active" type="button" data-pd-tab="code" role="tab" aria-selected="true">代码</button>
+        <button class="pd-tab" type="button" data-pd-tab="preview" role="tab" aria-selected="false">网页预览</button>
+      </div>
+
+      <div class="pd-pane" id="pd-pane-code" data-pd-pane="code">
+        <div class="pd-code-body">
+          <div class="pd-tree" id="pd-tree" aria-label="项目文件树"></div>
+          <div class="pd-viewer" id="pd-viewer-left">
+            <div class="pd-filebar" id="pd-filebar" hidden>
+              <span class="pd-filepath" id="pd-filepath"></span>
+              <div class="pd-fileacts">
+                <button class="pd-mini" id="pd-copy" type="button" title="复制文件代码">复制</button>
+                <button class="pd-mini" id="pd-download" type="button" title="下载该文件">下载</button>
+              </div>
+            </div>
+            <div class="pd-code-scroll" id="pd-code"></div>
+          </div>
+          <div class="pd-viewer pd-viewer-right" id="pd-viewer-right" hidden>
+            <div class="pd-filebar">
+              <span class="pd-filepath" id="pd-filepath-r"></span>
+              <div class="pd-fileacts">
+                <button class="pd-mini" id="pd-copy-r" type="button" title="复制文件代码">复制</button>
+                <button class="pd-mini pd-split-close" id="pd-split-close" type="button" title="关闭分栏">⊗</button>
+              </div>
+            </div>
+            <div class="pd-code-scroll" id="pd-code-r"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pd-pane" id="pd-pane-preview" data-pd-pane="preview" hidden>
+        <div class="pd-urlbar">
+          <span class="pd-url-lock" title="仅本地沙箱预览">本地</span>
+          <span class="pd-url" id="pd-url"></span>
+          <button class="pd-mini" id="pd-preview-refresh" type="button" title="刷新预览">刷新</button>
+        </div>
+        <iframe class="pd-frame" id="pd-frame" title="项目网页预览" sandbox="allow-scripts"></iframe>
+      </div>
+
+      <div class="pd-empty" id="pd-empty" hidden></div>
+      <div class="pd-resizer" id="pd-resizer" title="拖动调整抽屉宽度"></div>
+    </aside>
+  </div>
+</div>
+
+<!-- ========== 知识库 URL 导入弹窗 ========== -->
+<div class="modal-mask" id="url-modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-h">
+      <div class="modal-title">从网页导入</div>
+      <button class="modal-x" id="url-close" title="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="mf-label">网页地址</div>
+      <div class="mf-row">
+        <input class="input" id="url-input" placeholder="https://example.com/article" autocomplete="off" />
+        <button class="btn primary" id="url-go">导入</button>
+      </div>
+      <div class="mf-tip">抓取网页正文并加入知识库，与上传文档一样自动分块、建立向量索引。需要登录或正文由 JS 动态渲染的页面可能抓不到内容。</div>
+      <div class="cloud-status" id="url-status"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 添加模型弹窗 ========== -->
+<div class="modal-mask" id="mm-modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-h">
+      <div class="modal-title">添加模型</div>
+      <button class="modal-x" id="mm-close" title="关闭">×</button>
+    </div>
+    <div class="modal-tabs">
+      <button class="mtab active" data-pane="local">本地模型</button>
+      <button class="mtab" data-pane="cloud">云端模型</button>
+    </div>
+
+    <div class="modal-body">
+      <!-- 本地模型：从 Ollama 拉取 -->
+      <div class="mpane active" data-pane-body="local">
+        <div class="mf-label">模型名称</div>
+        <div class="mf-row">
+          <input class="input" id="mm-name" placeholder="如 qwen2.5:3b（模型名:参数规模）" />
+          <button class="btn primary" id="mm-pull-btn">拉取</button>
+        </div>
+        <div class="mf-tip">从 Ollama 模型库下载到本机，体积较大，耗时取决于网速；拉取过程中可关闭弹窗，后台会继续。</div>
+
+        <div class="mf-label">常用模型</div>
+        <div class="mm-catalog" id="mm-catalog"><div class="mm-empty">读取推荐清单…</div></div>
+
+        <div class="pull-box" id="mm-pull-box" hidden>
+          <div class="pull-top"><span id="mm-pull-status">准备中…</span><span id="mm-pull-pct"></span></div>
+          <div class="pull-bar"><i id="mm-pull-fill"></i></div>
+          <div class="pull-sub" id="mm-pull-sub"></div>
+        </div>
+      </div>
+
+      <!-- 云端模型 -->
+      <div class="mpane" data-pane-body="cloud">
+        <div class="mf-label">常用服务商</div>
+        <div class="mc-presets" id="mc-presets"></div>
+        <div class="mf-label">显示名称</div>
+        <input class="input" id="mc-name" placeholder="如 DeepSeek 写作 / 百炼问答（只在界面里显示）" />
+        <div class="mf-label">Base URL</div>
+        <input class="input" id="mc-base" placeholder="https://api.deepseek.com/v1" />
+        <div class="mf-label">API Key</div>
+        <input class="input" id="mc-key" type="password" placeholder="sk-...（仅存本机）" autocomplete="off" />
+        <div class="mf-label">模型名称</div>
+        <input class="input" id="mc-model" placeholder="deepseek-chat" />
+        <div class="cloud-acts">
+          <button class="btn ghost" id="mc-test">测试连接</button>
+          <button class="btn primary" id="mc-save">保存</button>
+        </div>
+        <div class="cloud-status" id="mc-status"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 首启：向量模型下载提示 ========== -->
+<div class="modal-mask" id="boot-modal" hidden>
+  <div class="modal boot-modal" role="dialog" aria-modal="true">
+    <div class="modal-h">
+      <div class="modal-title">还差一个向量化模型</div>
+      <button class="modal-x" id="boot-close" title="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="boot-lead">知识库要靠向量化模型才能做语义检索。本机还没检测到这类模型，现在导入的文档只能按关键词匹配，问法和原文用词不一致时就搜不到。</div>
+      <div class="boot-card">
+        <div class="boot-name" id="boot-name">BGE-M3</div>
+        <div class="boot-meta" id="boot-meta">≈1.2 GB · 知识库向量化模型，中文检索效果好</div>
+      </div>
+      <div class="boot-tip">下载在后台进行，关掉这个窗口或刷新页面都不会中断。也可以先跳过，之后在「系统设置 → 知识库检索参数」里随时下载。</div>
+      <div class="pull-box" id="boot-pull-box" hidden>
+        <div class="pull-top"><span id="boot-pull-status">准备中…</span><span id="boot-pull-pct"></span></div>
+        <div class="pull-bar"><i id="boot-pull-fill"></i></div>
+        <div class="pull-sub" id="boot-pull-sub"></div>
+      </div>
+      <div class="boot-acts">
+        <button class="btn ghost" id="boot-later">稍后下载</button>
+        <button class="btn primary" id="boot-download">立即下载</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 版本升级说明 / 更新日志弹窗 ========== -->
+<div class="modal-mask" id="changelog-modal" hidden>
+  <div class="modal changelog-modal" role="dialog" aria-modal="true">
+    <div class="modal-h">
+      <div class="modal-title" id="cl-title">版本更新说明</div>
+      <button class="modal-x" id="cl-close" title="关闭">×</button>
+    </div>
+    <div class="modal-body" id="cl-body"></div>
+    <div class="cl-foot">
+      <button class="btn ghost" id="cl-all">查看全部更新日志</button>
+      <button class="btn primary" id="cl-ok">知道了</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-host" id="toast-host"></div>
+
+<!-- 划词工具栏：在问答区选中文字后浮出，提供解释/翻译/总结/带着这段提问 -->
+<div class="sel-toolbar" id="sel-toolbar" hidden>
+  <button class="st-btn" data-act="explain" type="button" title="解释这段文字">解释</button>
+  <button class="st-btn" data-act="translate" type="button" title="把这段文字翻译成中文">翻译</button>
+  <button class="st-btn" data-act="summarize" type="button" title="总结这段文字的要点">总结</button>
+  <span class="st-sep"></span>
+  <button class="st-btn st-ask" data-act="ask" type="button" title="把这段文字带入输入框，继续提问">带着这段提问 ↗</button>
+</div>
+
+<script src="app.js?v=6"></script>
+</body>
+</html>

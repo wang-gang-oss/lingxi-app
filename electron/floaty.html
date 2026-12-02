@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>灵犀悬浮球</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  * { -webkit-user-select: none; user-select: none; }
+
+  /*
+   * 悬浮球本体。图标直接用 electron/icon.png —— 与桌面快捷方式、exe、启动画面、托盘
+   * 同一份品牌标记（3D 卡通头像 + 浅蓝圆底），不再另画一个近似的 SVG 人形。
+   */
+  #ball {
+    position: absolute;
+    left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 8px 22px rgba(28, 54, 110, .38),
+                inset 0 0 0 1px rgba(255, 255, 255, .65);
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  #ball:hover {
+    transform: translate(-50%, -50%) scale(1.07);
+    box-shadow: 0 11px 28px rgba(28, 54, 110, .5),
+                inset 0 0 0 1px rgba(255, 255, 255, .85);
+  }
+  #ball:active { transform: translate(-50%, -50%) scale(.96); }
+
+  .logo {
+    width: 56px; height: 56px;
+    display: block; border-radius: 50%;
+    pointer-events: none;
+  }
+
+  /*
+   * 状态环放在图标外侧，不遮住脸。
+   * 0.7.3：常态完全静止（一圈淡色静态描边，不呼吸不转动）；
+   *       只有 active（思考/生成中）时才出现转圈环。
+   */
+  #ball::before {
+    content: ''; position: absolute; inset: -7px; border-radius: 50%;
+    border: 2px solid rgba(108, 140, 255, .28);
+    pointer-events: none; /* 静态环：无任何动画 */
+  }
+  #ball.active::before { display: none; } /* 活跃时让位给转圈环，避免两环叠加 */
+  #ball.active::after {
+    content: ''; position: absolute; inset: -4px; border-radius: 50%;
+    border: 3px solid transparent;
+    border-top-color: #A9BCFF; border-right-color: #A9BCFF;
+    animation: spin .9s linear infinite;
+    pointer-events: none;
+  }
+  #ball.paused::before { opacity: .3; }
+  #ball.paused.active::after { animation: none; opacity: .5; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+  <div id="ball" title="灵犀 · 单击展开功能菜单">
+    <img class="logo" src="icon.png" alt="" draggable="false" />
+  </div>
+  <script>
+    const { ipcRenderer } = require('electron');
+    const ball = document.getElementById('ball');
+
+    // 单击 / 右键都展开同一份功能菜单（对齐桌面助手的悬浮球交互）。
+    // 注意：窗口不能再用 CSS 的 -webkit-app-region: drag 做拖动，
+    // 因为 drag 区域会吞掉右键菜单事件。这里改成手动拖动 + 单击/右键弹菜单。
+    const openMenu = () => ipcRenderer.send('lingxi:floaty-menu');
+
+    let drag = null, moved = false;
+    ball.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 && e.button !== 2) return;
+      drag = { x: e.screenX, y: e.screenY };
+      moved = false;
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!drag) return;
+      const dx = e.screenX - drag.x, dy = e.screenY - drag.y;
+      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+        moved = true;
+        ipcRenderer.send('lingxi:floaty-move', { dx, dy });
+        drag = { x: e.screenX, y: e.screenY };
+      }
+    });
+    window.addEventListener('mouseup', (e) => {
+      if (!drag) return;
+      const wasMoved = moved;
+      drag = null;
+      if (wasMoved) ipcRenderer.send('lingxi:floaty-move-end');   // 拖动结束，落盘新坐标
+      else openMenu();   // 没拖动 = 点击，左键/右键都弹菜单
+    });
+    ball.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // 主进程推送的状态：问答/索引进行中转圈，结束后回到呼吸
+    ipcRenderer.on('state', (_e, s) => {
+      if (s === 'active') ball.classList.add('active');
+      else if (s === 'idle') ball.classList.remove('active');
+    });
+    ipcRenderer.on('pause', (_e, paused) => {
+      ball.classList.toggle('paused', !!paused);
+    });
+  </script>
+</body>
+</html>

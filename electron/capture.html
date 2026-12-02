@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>截图提问</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent;
+    -webkit-user-select: none; user-select: none; cursor: crosshair; }
+  #screen { position: absolute; inset: 0; width: 100vw; height: 100vh; display: block; pointer-events: none; }
+  #veil { position: absolute; inset: 0; background: rgba(8, 12, 22, .16); pointer-events: none; }
+  #sel { position: absolute; display: none; border: 1px solid #6C8CFF;
+    box-shadow: 0 0 0 9999px rgba(8, 12, 22, .55), inset 0 0 0 1px rgba(255, 255, 255, .45);
+    pointer-events: none; }
+  #size { position: absolute; display: none; padding: 3px 8px; border-radius: 6px;
+    background: #1B2440; color: #E7EBF3; font: 12px/1.4 "Segoe UI", "Microsoft YaHei", sans-serif;
+    pointer-events: none; white-space: nowrap; }
+  #tip { position: absolute; left: 50%; top: 30px; transform: translateX(-50%);
+    padding: 9px 18px; border-radius: 20px; background: rgba(11, 15, 23, .88);
+    color: #E7EBF3; font: 13px/1.5 "Segoe UI", "Microsoft YaHei", sans-serif;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .35); pointer-events: none; white-space: nowrap; }
+</style>
+</head>
+<body>
+  <img id="screen" alt="" />
+  <div id="veil"></div>
+  <div id="sel"></div>
+  <div id="size"></div>
+  <div id="tip">拖动框选要提问的区域 · Esc 或右键取消</div>
+  <script>
+    const { ipcRenderer } = require('electron');
+    const img = document.getElementById('screen');
+    const sel = document.getElementById('sel');
+    const size = document.getElementById('size');
+    const tip = document.getElementById('tip');
+    let sx = 0, sy = 0, dragging = false, ready = false;
+
+    function place(x, y, w, h) {
+      sel.style.display = 'block';
+      sel.style.left = x + 'px'; sel.style.top = y + 'px';
+      sel.style.width = w + 'px'; sel.style.height = h + 'px';
+      size.style.display = 'block';
+      size.style.left = x + 'px';
+      size.style.top = Math.max(0, y - 26) + 'px';
+      size.textContent = Math.round(w) + ' × ' + Math.round(h);
+    }
+    function reset() {
+      dragging = false;
+      sel.style.display = 'none';
+      size.style.display = 'none';
+      tip.style.display = 'block';
+    }
+    function cancel() { ipcRenderer.send('capture:cancel'); }
+
+    document.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || !ready) return;
+      sx = e.clientX; sy = e.clientY; dragging = true;
+      tip.style.display = 'none';
+      place(sx, sy, 0, 0);
+    });
+    document.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      const x = Math.min(sx, e.clientX), y = Math.min(sy, e.clientY);
+      const w = Math.abs(e.clientX - sx), h = Math.abs(e.clientY - sy);
+      place(x, y, w, h);
+    });
+    document.addEventListener('mouseup', (e) => {
+      if (!dragging) return;
+      dragging = false;
+      const x = Math.min(sx, e.clientX), y = Math.min(sy, e.clientY);
+      const w = Math.abs(e.clientX - sx), h = Math.abs(e.clientY - sy);
+      if (w < 8 || h < 8) { reset(); return; }
+      crop(x, y, w, h);
+    });
+    document.addEventListener('contextmenu', (e) => { e.preventDefault(); cancel(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cancel(); });
+
+    // 屏幕截图是物理像素位图，被 CSS 拉到逻辑像素的视口上；
+    // 用 naturalWidth / innerWidth 还原倍率即可，不用关心设备 DPI。
+    function crop(x, y, w, h) {
+      const k = img.naturalWidth / window.innerWidth;
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(w * k));
+      c.height = Math.max(1, Math.round(h * k));
+      const g = c.getContext('2d');
+      g.drawImage(img, x * k, y * k, w * k, h * k, 0, 0, c.width, c.height);
+      ipcRenderer.send('capture:done', c.toDataURL('image/png'));
+    }
+
+    ipcRenderer.on('capture:screen', (_e, p) => {
+      img.onload = () => { ready = true; };
+      img.src = p && p.dataUrl ? p.dataUrl : '';
+      if (!p || !p.dataUrl) cancel();
+    });
+  </script>
+</body>
+</html>
