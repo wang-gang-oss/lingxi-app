@@ -93,17 +93,18 @@ async function main() {
     console.log(`✓ 远端已有 ${remoteSha.size} 个文件`);
   } catch (_) {}
 
-  // 创建 blob：用 git blob sha 比对内容（git 与 GitHub 用同一 SHA-1 算法，
-  // 内容相同 sha 必相同）。仅当 sha 一致才复用远端，改动过的文件必须重新上传。
+  // 创建 blob：用「实际上传内容」计算 git blob sha（SHA-1("blob <len>\0"+content)），
+  // 与远端 tree 的 sha 直接比对。注意不能用 `git hash-object file`——它默认应用
+  // CRLF→LF 过滤器，与这里上传的原始字节不一致，会把改动文件误判为未变而跳过。
+  const crypto = require('crypto');
+  const gitBlobSha = (buf) => crypto.createHash('sha1')
+    .update(Buffer.concat([Buffer.from(`blob ${buf.length}\0`), buf])).digest('hex');
   const tree = [];
   let reused = 0, uploaded = 0;
   for (let i = 0; i < files.length; i++) {
     const rel = files[i];
     const content = fs.readFileSync(path.join(ROOT, rel));
-    // 本地文件的 git blob sha（与远端 tree 里的 sha 可直接比对）
-    const localSha = execFileSync('git', ['hash-object', rel], {
-      cwd: ROOT, encoding: 'utf8',
-    }).trim();
+    const localSha = gitBlobSha(content);
     if (remoteSha.has(rel) && remoteSha.get(rel) === localSha) {
       tree.push({ path: rel, mode: '100644', type: 'blob', sha: remoteSha.get(rel) });
       reused++;
