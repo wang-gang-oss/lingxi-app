@@ -82,6 +82,17 @@ npm run desktop
 node --test tests/*.test.js
 ```
 
+## 维护者：推送更新到 GitHub
+
+如果所在环境无法直连 `github.com`（git push 报 502 / CONNECT tunnel failed），但 `api.github.com` 可达，可使用随仓库提供的 API 推送脚本：
+
+```bash
+# 先在本地正常 git commit，然后：
+node scripts/push-to-github.js "v0.8.0 新增功能说明"
+```
+
+脚本通过 GitHub REST API 推送，自动复用远端未变更文件，只上传改动；凭据取自本机已登录的 GitHub（git credential manager）。正常情况下直接用 `git push` 即可。
+
 ## 许可证
 
 MIT License

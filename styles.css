@@ -2507,11 +2507,39 @@ html.is-desktop.is-max .modal-mask { border-radius: 0; }
 .cp-chips span.ok { color: var(--success); border-color: var(--success); }
 .cp-chips span.warn { color: var(--warning); border-color: var(--warning); }
 .cp-q { font-size: 11.5px; color: var(--text-2); line-height: 1.55; margin-top: 5px; }
-.cp-task { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--divider); }
+.cp-task { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-bottom: 1px solid var(--divider); border-radius: 6px; transition: background .2s ease; }
 .cp-task:last-child { border-bottom: none; }
-.cp-task-no { width: 18px; height: 18px; flex: none; border-radius: 50%; background: var(--tint-accent); color: var(--accent-text); font-size: 10px; display: inline-flex; align-items: center; justify-content: center; }
+/* 未完成任务：编号圆圈为空心描边，整体低调 */
+.cp-task-no { width: 18px; height: 18px; flex: none; border-radius: 50%; background: var(--tint-accent); color: var(--accent-text); border: 1px solid var(--accent-text); font-size: 10px; display: inline-flex; align-items: center; justify-content: center; }
+/* 已完成任务：整行淡绿底 + 绿色实心打勾圆圈，和未完成任务明显区分 */
+.cp-task[data-status="passed"] { background: var(--tint-success); border-bottom-color: transparent; }
+.cp-task[data-status="passed"] .cp-task-no { background: var(--success); color: #fff; border-color: var(--success); font-weight: 700; }
+.cp-task[data-status="passed"] .cp-task-goal { color: var(--success); }
+/* 进行中：实心强调色圆圈 */
+.cp-task[data-status="running"] .cp-task-no,
+.cp-task[data-status="testing"] .cp-task-no { background: var(--accent-text); color: #fff; }
+/* 失败：实心红色圆圈 */
+.cp-task[data-status="failed"] .cp-task-no,
+.cp-task[data-status="blocked"] .cp-task-no { background: var(--danger); color: #fff; border-color: var(--danger); }
+/* 任务勾选：规划确认阶段让用户挑要执行的任务 */
+.cp-task-pick { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; }
+.cp-task-check { width: 14px; height: 14px; accent-color: var(--accent-text); cursor: pointer; margin: 0; }
+.cp-task-lock { width: 14px; height: 14px; font-size: 11px; color: var(--success); display: inline-flex; align-items: center; justify-content: center; }
+.cp-task-pickable { cursor: pointer; }
+.cp-pick-hint { font-size: 11px; color: var(--text-2); margin: 2px 0 6px; }
+.cp-pick-count { font-size: 11.5px; color: var(--accent-text); font-weight: 600; margin: 6px 0 2px; }
 .cp-task-goal { color: var(--text-1); flex: 1; min-width: 0; }
 .cp-task-files { font-size: 11px; color: var(--text-2); }
+.cp-task-state { font-size: 11px; color: var(--text-2); flex: none; min-width: 48px; text-align: right; }
+.cp-task-state[data-status="running"] { color: var(--accent-text); }
+.cp-task-state[data-status="testing"] { color: var(--warning); }
+/* 完成态做成绿色 chip，一眼可辨 */
+.cp-task-state[data-status="passed"] { color: var(--success); background: var(--tint-success); border: 1px solid var(--success); font-weight: 700; padding: 1px 7px; border-radius: 10px; min-width: 52px; text-align: center; }
+.cp-task-state[data-status="failed"], .cp-task-state[data-status="blocked"] { color: var(--danger); font-weight: 700; }
+.cp-progress { padding: 8px 0; }
+.cp-progress-bar { height: 6px; background: var(--tint-accent); border-radius: 3px; overflow: hidden; margin: 4px 0 6px; }
+.cp-progress-bar > span { display: block; height: 100%; width: 0; background: var(--accent-text); border-radius: 3px; transition: width .3s ease; }
+.cp-progress-text { font-size: 11.5px; color: var(--text-2); }
 .cp-env-item, .cp-test-row, .cp-diff-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
 .cp-env-item .cp-meta, .cp-test-row .cp-meta { margin-left: auto; font-size: 11px; color: var(--text-2); }
 .cp-env-item.ok > span:first-child::after { content: ' ✓'; color: var(--success); }

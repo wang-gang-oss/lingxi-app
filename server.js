@@ -2263,11 +2263,17 @@ const codingStopped = new Set();
  */
 function shouldTakeCodingTurn(modeVerdict, body, question) {
   const b = body || {};
-  // work 档：显式编码面板发起（codingTask/codingProjectId）才接管，
-  // 保持批次 3 的 work+taskSpec 门禁 e2e 原样走老硬停链路。
+  // work 档：优先按显式编码面板发起（codingTask/codingProjectId）接管。
+  // 未显式标记时，用编码意图兜底——用户在「编码模式」下说了明确编码需求，
+  // 就应该直接进编码闭环，而不是被踢回老问答链路先联网搜索、只给文字方案。
+  // 这保持与 chat 档一致的行为；批次 3 的 work+taskSpec 门禁 e2e 仍由显式标记覆盖。
   if (modeVerdict && modeVerdict.mode === 'work') {
     if (b.codingTask === true || b.codingProjectId) return true;
-    return false;
+    if (b.skipCoding) return false;
+    try {
+      const spec = codingIntent.detect(question, 'work');
+      return !!spec && (spec.op === 'create' || spec.op === 'modify');
+    } catch (_) { return false; }
   }
   // chat 档（默认）：一句话明确「从零做新东西」也自动接管——兑现「默认具备编码能力」。
   // 判定要严：必须 codingIntent 命中 create 且非 upgrade 档；普通问答/解释类不动。
@@ -2365,12 +2371,17 @@ async function runCodingTurn(req, res, ctxObj) {
     projectId: pid,
     workspace: codingWorkspace.workspaceOf(pid),
     spec,
+    // 渐进模式：需求确认 → 规划确认 → 逐任务编码+测试 → 整体交付，全程可见。
+    // 工作档默认开启；显式关掉可用 b.stepwise === false。
+    stepwise: b.stepwise !== false,
     freedom: codingVerdict.effectiveFreedom,
     verdict: codingVerdict,
     modelRef: generateText ? (modelRef || '') : '',
     generateText,
     resume: b.resume === true,
     confirmToken: b.confirmToken || '',
+    // 规划确认阶段用户勾选的任务 id 列表；为空则执行全部任务。
+    selectedTaskIds: Array.isArray(b.selectedTaskIds) ? b.selectedTaskIds : null,
     assumeConfirmed: b.assumeConfirmed === true,
     skipCapability: effectiveSkipCap,
     skipEnv: b.skipEnv === true,
@@ -4081,7 +4092,14 @@ app.post('/api/coding/projects/:id/agent/confirm', (req, res) => {
   if (!s || (s.status !== 'paused' && s.status !== 'blocked')) {
     return res.status(400).json({ error: '当前没有待确认的编码计划' });
   }
-  res.json({ ...codingAgent.issueConfirm(id, s.taskId), note: '带上该 confirmToken 与 resume:true 重发 /api/chat 即续跑' });
+  // 渐进模式两道闸门：需求确认过（requirementConfirmed=true）→ 这次是 plan 确认；
+  // 否则 → requirement 确认。旧任务没有该字段且 plan 已完成时按 plan 处理，保持兼容。
+  const isStepwise = s.requirementConfirmed === true || Array.isArray(s.completedTasks);
+  const phase = isStepwise
+    ? (s.requirementConfirmed === true ? 'plan' : 'requirement')
+    : 'plan';
+  const ticket = codingAgent.issueConfirm(id, s.taskId, { phase });
+  res.json({ ...ticket, phase, note: `带上该 confirmToken 与 resume:true 重发 /api/chat 即续跑（阶段：${phase}）` });
 });
 
 // ---------- 项目（会话分组） ----------

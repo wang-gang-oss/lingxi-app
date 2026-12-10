@@ -1045,6 +1045,7 @@ document.addEventListener('DOMContentLoaded', () => {
           `<div class="cp-cap" data-role="cap" hidden></div>` +
           `<div class="cp-load" data-role="load" hidden></div>` +
           `<div class="cp-plan" data-role="plan" hidden></div>` +
+          `<div class="cp-progress" data-role="progress" hidden></div>` +
           `<div class="cp-env" data-role="env" hidden></div>` +
           `<div class="cp-diff" data-role="diff" hidden></div>` +
           `<div class="cp-test" data-role="test" hidden></div>` +
@@ -1125,19 +1126,77 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (T === 'task_plan') {
       cpSetStage(panel, 'plan', 'done');
       const tasks = Array.isArray(json.tasks) ? json.tasks : [];
-      const rows = tasks.map((t, i) =>
-        `<div class="cp-task" draggable="false"><span class="cp-task-no">${i + 1}</span><span class="cp-task-goal">${cpHtml(t.goal || t.title || t.id || '')}</span>` +
-        `<span class="cp-task-files">${cpHtml((t.files || []).join('、'))}</span></div>`).join('');
+      // 只有 edit/create 这类实质编码任务可勾选；verify/baseline 是收尾必跑项，固定不可取消。
+      const selectable = (t) => t.kind === 'edit' || t.kind === 'create';
+      const selCount = tasks.filter(selectable).length;
+      const rows = tasks.map((t, i) => {
+        const canPick = selectable(t);
+        const pick = canPick
+          ? `<input type="checkbox" class="cp-task-check" data-task-id="${cpHtml(t.id || '')}" checked aria-label="选择任务" />`
+          : `<span class="cp-task-lock" title="收尾必跑项">✓</span>`;
+        return `<div class="cp-task ${canPick ? 'cp-task-pickable' : ''}" data-task-id="${cpHtml(t.id || '')}" data-status="pending" draggable="false">` +
+          `<span class="cp-task-pick">${pick}</span><span class="cp-task-no">${i + 1}</span><span class="cp-task-goal">${cpHtml(t.goal || t.title || t.id || '')}</span>` +
+          `<span class="cp-task-files">${cpHtml((t.files || []).join('、'))}</span><span class="cp-task-state" data-role="task-state">待执行</span></div>`;
+      }).join('');
       cpZone(panel, 'plan', (panel.querySelector('[data-role="plan"]').innerHTML || '') +
-        `<div class="cp-zlabel">任务计划（${tasks.length} 步）</div><div class="cp-tasks">${rows || '<div class="cp-q">无需额外子任务</div>'}</div>` +
+        `<div class="cp-zlabel">任务计划（共 ${tasks.length} 步，可选 ${selCount} 步）</div>` +
+        `<div class="cp-pick-hint">勾选要执行的任务，确认后逐个编码；收尾测试任务自动执行</div>` +
+        `<div class="cp-tasks">${rows || '<div class="cp-q">无需额外子任务</div>'}</div>` +
+        `<div class="cp-pick-count" data-role="pick-count">已选 ${selCount} / ${selCount} 个任务</div>` +
         (json.note ? `<div class="cp-q">${cpHtml(json.note)}</div>` : ''));
+      // 同步初始化进度区（逐任务执行时在这里显示当前进度）
+      const pz = panel.querySelector('[data-role="progress"]');
+      if (pz) {
+        pz.innerHTML = `<div class="cp-zlabel">执行进度</div><div class="cp-progress-bar"><span data-role="progress-fill"></span></div>` +
+          `<div class="cp-progress-text" data-role="progress-text">等待开始</div>`;
+        pz.hidden = false;
+      }
     } else if (T === 'task_progress') {
+      // 逐任务进度：更新任务行状态 + 进度条（全程可见）
+      if (json.phase === 'task' && json.step) {
+        const pz = panel.querySelector('[data-role="progress"]');
+        if (pz) {
+          pz.hidden = false;
+          const fill = pz.querySelector('[data-role="progress-fill"]');
+          const txt = pz.querySelector('[data-role="progress-text"]');
+          const pct = json.step.total ? Math.round((json.step.current - (json.status === 'passed' ? 0 : 1)) / json.step.total * 100) : 0;
+          if (fill) fill.style.width = pct + '%';
+          if (txt) txt.textContent = `第 ${json.step.current}/${json.step.total} 步 · ${json.status === 'running' ? '编码中' : json.status === 'testing' ? '测试中' : json.status === 'passed' ? '通过' : json.status === 'failed' ? '失败' : json.status || ''}`;
+        }
+        const row = panel.querySelector(`.cp-task[data-task-id="${CSS.escape(String(json.id || ''))}"]`);
+        if (row) {
+          const st = row.querySelector('[data-role="task-state"]');
+          const LABEL = { running: '编码中', testing: '测试中', passed: '✓ 通过', failed: '✗ 失败', blocked: '⊘ 阻断' };
+          if (st) { st.textContent = LABEL[json.status] || json.status || ''; st.dataset.status = json.status || ''; }
+          // 完成态改为圆圈打勾 + 行级状态标记，与未完成任务明显区分
+          const no = row.querySelector('.cp-task-no');
+          if (json.status === 'passed' && no) no.textContent = '✓';
+          row.dataset.status = json.status || 'pending';
+        }
+        if (json.status === 'running') cpSetStage(panel, 'coding', 'active');
+        if (json.status === 'testing') cpSetStage(panel, 'test', 'active');
+        if (json.status === 'passed') cpSetStage(panel, 'coding', 'done');
+      }
+      if (json.phase === 'delivery') {
+        const pz = panel.querySelector('[data-role="progress"]');
+        const fill = pz && pz.querySelector('[data-role="progress-fill"]');
+        const txt = pz && pz.querySelector('[data-role="progress-text"]');
+        if (fill) fill.style.width = '100%';
+        if (txt) txt.textContent = json.note || '全部任务完成';
+        cpSetStage(panel, 'done', 'done');
+      }
       if (json.status === 'paused' && json.needConfirm) {
-        cpStatus(panel, '等待确认', 'wait');
+        const isReq = json.phase === 'requirement';
+        cpStatus(panel, isReq ? '待确认需求' : '待确认计划', 'wait');
+        if (isReq) cpSetStage(panel, 'intent', 'active');
         const pid = bot.dataset.codingPid || '';
-        cpZone(panel, 'ctrl', `<button type="button" class="cp-btn primary" data-cp-act="confirm">确认并继续</button>` +
+        const planTasks = panel.querySelectorAll('.cp-task-pickable');
+        const planCount = planTasks.length;
+        const confirmLabel = isReq ? '确认需求，开始规划'
+          : `确认计划，开始编码${planCount ? `（已选 ${panel.querySelectorAll('.cp-task-check:checked').length} / ${planCount} 个任务）` : ''}`;
+        cpZone(panel, 'ctrl', `<button type="button" class="cp-btn primary" data-cp-act="confirm">${confirmLabel}</button>` +
           `<button type="button" class="cp-btn" data-cp-act="stop">叫停</button>` +
-          `<span class="cp-ctrl-note">${cpHtml(json.note || '计划已生成，确认后继续编码')}</span>`);
+          `<span class="cp-ctrl-note">${cpHtml(json.note || (isReq ? '需求已梳理，请确认' : '请勾选要执行的任务后确认'))}</span>`);
       } else if (json.status === 'blocked') {
         cpStatus(panel, '已阻塞', 'blocked');
         cpZone(panel, 'ctrl', `<span class="cp-ctrl-note">${cpHtml(json.note || '已阻塞')}</span>` +
@@ -1235,6 +1294,19 @@ document.addEventListener('DOMContentLoaded', () => {
   function bindCodingPanelActions(bot, panel) {
     if (!panel || panel.dataset.bound) return;
     panel.dataset.bound = '1';
+    // 任务勾选变化：实时更新「已选 N/M」计数与确认按钮文案（事件委托，面板只绑定一次）
+    panel.addEventListener('change', (e) => {
+      if (!e.target.classList || !e.target.classList.contains('cp-task-check')) return;
+      const all = panel.querySelectorAll('.cp-task-check');
+      const checked = panel.querySelectorAll('.cp-task-check:checked');
+      const cnt = panel.querySelector('[data-role="pick-count"]');
+      if (cnt) cnt.textContent = `已选 ${checked.length} / ${all.length} 个任务`;
+      const confirmBtn = panel.querySelector('[data-cp-act="confirm"]');
+      if (confirmBtn && all.length) {
+        const label = confirmBtn.textContent.replace(/（已选 \d+ \/ \d+ 个任务）/, `（已选 ${checked.length} / ${all.length} 个任务）`);
+        confirmBtn.textContent = label;
+      }
+    });
     panel.addEventListener('click', async (e) => {
       const btn = e.target.closest('[data-cp-act]');
       if (!btn) return;
@@ -1261,9 +1333,17 @@ document.addEventListener('DOMContentLoaded', () => {
           const cj = await cr.json();
           if (!cr.ok || !cj.token) throw new Error(cj.error || '无法获取确认令牌');
           const question = field.value.trim() || (bot.closest('.msg') && bot.closest('.msg').dataset.text) || lastCodingQuestion || '';
+          // 计划确认阶段：收集用户勾选的任务 id；一个都没勾则拦截，避免空跑。
+          // 需求确认阶段面板里没有复选框，selectedTaskIds 自然为空 → 服务端执行全部。
+          const allChecks = panel.querySelectorAll('.cp-task-check');
+          let selectedTaskIds = null;
+          if (allChecks.length) {
+            selectedTaskIds = Array.from(panel.querySelectorAll('.cp-task-check:checked')).map((c) => c.dataset.taskId);
+            if (!selectedTaskIds.length) { toast('请至少勾选一个任务'); btn.disabled = false; return; }
+          }
           // 带上 pid：聊天档自动接管的编码项目不会成为 selectedCodingProject，
           // 若不带，服务端续跑会误新建项目（确认令牌与状态都对不上）。
-          sendMessage({ text: question || '继续', resume: true, confirmToken: cj.token, codingProjectId: pid });
+          sendMessage({ text: question || '继续', resume: true, confirmToken: cj.token, codingProjectId: pid, selectedTaskIds });
         } catch (er) { toast('确认失败：' + er.message); btn.disabled = false; }
       } else if (act === 'stop') {
         if (pid) fetch(`/api/coding/projects/${encodeURIComponent(pid)}/stop`, { method: 'POST' }).catch(() => {});
@@ -3780,7 +3860,8 @@ document.addEventListener('DOMContentLoaded', () => {
           freedom: currentFreedom,
           ...((isCodingTurn || opts.codingProjectId)
             ? { codingTask: true, codingProjectId: opts.codingProjectId || codingPidAtSend,
-                ...(opts.resume ? { resume: true } : {}), ...(opts.confirmToken ? { confirmToken: opts.confirmToken } : {}) }
+                ...(opts.resume ? { resume: true } : {}), ...(opts.confirmToken ? { confirmToken: opts.confirmToken } : {}),
+                ...(opts.selectedTaskIds ? { selectedTaskIds: opts.selectedTaskIds } : {}) }
             : {}),
           web: webEnabled,
           ...kbScopePayload(),
